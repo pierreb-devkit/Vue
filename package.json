@@ -63,7 +63,7 @@
     "lodash-es": "^4.18.1",
     "marked": "^18.4.0",
     "pinia": "^4.1.0",
-    "posthog-js": "^1.455.4",
+    "posthog-js": "^1.456.2",
     "video.js": "^8.24.2",
     "vue": "^3.5.46",
     "vue-router": "^5.6.0",
