@@ -311,10 +311,10 @@ export const useOrganizationsStore = defineStore('organizations', {
     /**
      * @desc Look up a single user by EXACT email to add them to an organization
      *       (owner/admin only). Not fuzzy — the caller types a full email. Returns
-     *       `{ id, displayName, email }` on a match, or null when no account exists.
+     *       `{ id, email }` on a match, or null when no account exists.
      * @param {string} organizationId - The organization the owner/admin manages
      * @param {string} email - The exact email to look up
-     * @returns {Promise<{ id: string, displayName: string, email: string }|null>}
+     * @returns {Promise<{ id: string, email: string }|null>}
      */
     async searchUserByEmail(organizationId, email) {
       const api = apiBase();
@@ -329,13 +329,14 @@ export const useOrganizationsStore = defineStore('organizations', {
      *       must accept via acceptMembership. Success/error toast is fired by the
      *       axios POST interceptor.
      * @param {string} organizationId - The organization to add the user to
-     * @param {string} userId - The id of the user being added
+     * @param {{ email: string, id?: string }} user - The account being added (the lookup match).
+     *   The email names it; the id is sent along for an API that does not read the email yet.
      * @param {string} [role] - The role to grant on acceptance (member/admin)
      * @returns {Promise<Object>} The created pending membership
      */
-    async addMember(organizationId, userId, role) {
+    async addMember(organizationId, { email, id }, role) {
       const api = apiBase();
-      const body = role ? { userId, role } : { userId };
+      const body = { email, ...(id ? { userId: id } : {}), ...(role ? { role } : {}) };
       const res = await axios.post(`${api}/organizations/${organizationId}/members`, body);
       capture('org_member_added', { organization_id: organizationId, role: role || 'member' });
       return res.data.data;

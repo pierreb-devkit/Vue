@@ -138,12 +138,12 @@ describe('organizations.members.component — add member', () => {
   });
 
   it('searchUser sets foundUser on a match', async () => {
-    const searchUserByEmail = vi.fn().mockResolvedValue({ id: 'u1', displayName: 'Jane', email: 'jane@example.com' });
+    const searchUserByEmail = vi.fn().mockResolvedValue({ id: 'u1', email: 'jane@example.com' });
     const { wrapper } = await mountComponent({ searchUserByEmail });
     wrapper.vm.addDialog.email = 'jane@example.com';
     await wrapper.vm.searchUser();
     expect(searchUserByEmail).toHaveBeenCalledWith('org1', 'jane@example.com');
-    expect(wrapper.vm.addDialog.foundUser).toEqual({ id: 'u1', displayName: 'Jane', email: 'jane@example.com' });
+    expect(wrapper.vm.addDialog.foundUser).toEqual({ id: 'u1', email: 'jane@example.com' });
     expect(wrapper.vm.addDialog.searched).toBe(true);
   });
 
@@ -215,7 +215,7 @@ describe('organizations.members.component — add member', () => {
     wrapper.vm.addDialog.foundUser = { id: 'u1', email: 'jane@example.com' };
     wrapper.vm.addDialog.role = 'admin';
     await wrapper.vm.confirmAddMember();
-    expect(addMember).toHaveBeenCalledWith('org1', 'u1', 'admin');
+    expect(addMember).toHaveBeenCalledWith('org1', wrapper.vm.addDialog.foundUser, 'admin');
     expect(store.fetchMembers).toHaveBeenCalled();
     expect(wrapper.vm.addDialog.show).toBe(false);
   });
@@ -402,6 +402,12 @@ describe('organizations.members.component — invite an email with no account', 
     expect(wrapper.vm.tableItems).toEqual(members);
   });
 
+  it('shows the first name in the name cell once the member has one', async () => {
+    const members = [{ id: 'm1', role: 'member', status: 'active', userId: { firstName: 'Ada', email: 'a@example.com' } }];
+    const { wrapper } = await mountComponent({ members }, { coreDataTableComponent: rowsStub });
+    expect(wrapper.find('[data-test="row-m1"] [data-test="name-cell"]').text()).toBe('Ada');
+  });
+
   it('renders invitation rows as "Invited" + "No account yet" with resend + revoke, not member actions', async () => {
     const members = [{ id: 'm2', role: 'member', status: 'pending', userId: { email: 'b@example.com' } }];
     const { wrapper } = await mountComponent({ members, emailInvitations: [invitation] }, { coreDataTableComponent: rowsStub });
@@ -420,7 +426,8 @@ describe('organizations.members.component — invite an email with no account', 
     expect(pending.text()).toContain('Invited');
     expect(pending.text()).not.toContain('No account yet');
     expect(pending.find('[data-test="invitation-avatar"]').exists()).toBe(false);
-    expect(pending.find('[data-test="name-cell"]').text()).toBe('');
+    // Not accepted yet: no name, the cell shows the email.
+    expect(pending.find('[data-test="name-cell"]').text()).toBe('b@example.com');
     expect(pending.find('[data-test="member-remove"]').exists()).toBe(true);
     expect(pending.find('[data-test="invitation-resend"]').exists()).toBe(false);
   });

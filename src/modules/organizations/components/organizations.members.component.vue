@@ -31,10 +31,10 @@
         </v-avatar>
         <userAvatarComponent v-else :user="item.userId || item" :size="37" />
       </template>
-      <!-- Name column: an email invitation has no name yet, show its email -->
+      <!-- Name column: someone who has not accepted yet has no name here, show the email -->
       <template #name="{ item }">
-        <span v-if="item.invitation">{{ item.userId?.email }}</span>
-        <span v-else class="text-capitalize">{{ item.userId?.firstName }}</span>
+        <span v-if="item.userId?.firstName" class="text-capitalize">{{ item.userId.firstName }}</span>
+        <span v-else>{{ item.userId?.email }}</span>
       </template>
       <!-- Role column with chip -->
       <template #role="{ item }">
@@ -253,10 +253,7 @@
               <template #prepend>
                 <userAvatarComponent :user="addDialog.foundUser" :size="40" class="mr-3" />
               </template>
-              <v-list-item-title class="text-body-medium font-weight-medium">
-                {{ addDialog.foundUser.displayName || addDialog.foundUser.email }}
-              </v-list-item-title>
-              <v-list-item-subtitle class="text-body-small">{{ addDialog.foundUser.email }}</v-list-item-subtitle>
+              <v-list-item-title class="text-body-medium font-weight-medium">{{ addDialog.foundUser.email }}</v-list-item-title>
             </v-list-item>
           </div>
 
@@ -721,7 +718,7 @@ export default {
       const organizationsStore = useOrganizationsStore();
       this.addDialog.adding = true;
       try {
-        await organizationsStore.addMember(this.organizationId, this.addDialog.foundUser.id, this.addDialog.role);
+        await organizationsStore.addMember(this.organizationId, this.addDialog.foundUser, this.addDialog.role);
         await this.fetchMembers();
         this.addDialog.show = false;
       } catch {

@@ -587,7 +587,7 @@ describe('Organizations Store', () => {
   describe('searchUserByEmail', () => {
     it('should search a user by exact email and return the match', async () => {
       const store = useOrganizationsStore();
-      const match = { id: 'u1', displayName: 'Jane Doe', email: 'jane@example.com' };
+      const match = { id: 'u1', email: 'jane@example.com' };
 
       axios.get.mockResolvedValueOnce({ data: { data: match } });
 
@@ -623,30 +623,31 @@ describe('Organizations Store', () => {
   });
 
   describe('addMember', () => {
-    it('should POST userId and role and return the created membership', async () => {
+    it('should POST the email, the id and the role and return the created membership', async () => {
       const store = useOrganizationsStore();
       const created = { id: 'm9', status: 'pending', source: 'owner_add', role: 'member' };
 
       axios.post.mockResolvedValueOnce({ data: { data: created } });
 
-      const result = await store.addMember('org1', 'u1', 'member');
+      const result = await store.addMember('org1', { id: 'u1', email: 'jane@example.com' }, 'member');
 
       expect(axios.post).toHaveBeenCalledWith(`${API}/organizations/org1/members`, {
+        email: 'jane@example.com',
         userId: 'u1',
         role: 'member',
       });
       expect(result).toEqual(created);
     });
 
-    it('should omit role from the body when not provided', async () => {
+    it('should omit the id and the role from the body when not provided', async () => {
       const store = useOrganizationsStore();
 
       axios.post.mockResolvedValueOnce({ data: { data: { id: 'm9' } } });
 
-      await store.addMember('org1', 'u1');
+      await store.addMember('org1', { email: 'jane@example.com' });
 
       expect(axios.post).toHaveBeenCalledWith(`${API}/organizations/org1/members`, {
-        userId: 'u1',
+        email: 'jane@example.com',
       });
     });
   });
