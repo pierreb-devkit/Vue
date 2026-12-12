@@ -4,6 +4,12 @@ Breaking changes and upgrade notes for downstream projects.
 
 ---
 
+## organizations: members are added by email (2026-12-12, #4965)
+
+The store action `addMember(organizationId, userId, role)` is now `addMember(organizationId, { email, id }, role)`: it posts the email, plus the id while the lookup returns one, so it works with the members API before and after it reads the email. `searchUserByEmail` returns `{ id, email }`; the add dialog no longer shows a name. The members table shows the email in the name column for a person who has not accepted yet. A downstream caller or test of `addMember` passes the lookup match instead of its id. Ship this before the matching API change.
+
+---
+
 ## organizations: accepting an invitation now switches to that organization (2026-11-25, #4916)
 
 The store action `acceptMembership` now also switches the user to the organization they just joined. `switchOrganization(id, { silent })` gained an option and posts `(url, undefined, { __silent })`: a downstream test that mocks `axios.post` with only the URL must be updated. A downstream view that already switches after accepting should drop its own switch.
