@@ -53,7 +53,7 @@
     "@casl/ability": "^7.1.4",
     "@casl/vue": "^3.1.1",
     "@fortawesome/fontawesome-free": "^7.3.1",
-    "@tryghost/content-api": "^1.12.15",
+    "@tryghost/content-api": "^1.12.16",
     "@unhead/vue": "^3.5.5",
     "aos": "^2.3.4",
     "axios": "^1.22.0",
