@@ -3,6 +3,7 @@ import { mount, flushPromises } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import { createVuetify } from 'vuetify';
 import { useSignupSteps } from '../../../lib/composables/useSignupSteps';
+import { apiBase } from '../../../lib/services/config';
 
 const signupMock = vi.hoisted(() => vi.fn());
 const fetchServerConfigMock = vi.hoisted(() => vi.fn().mockResolvedValue(null));
@@ -656,7 +657,7 @@ describe('auth.signup.view', () => {
       await flushPromises();
 
       const hrefs = wrapper.findAll('a[href*="/auth/"]').map((a) => a.attributes('href'));
-      expect(hrefs).toEqual([`http://localhost:3000/api/auth/google${suffix}`, `http://localhost:3000/api/auth/apple${suffix}`]);
+      expect(hrefs).toEqual([`${apiBase()}/auth/google${suffix}`, `${apiBase()}/auth/apple${suffix}`]);
     });
   });
 
