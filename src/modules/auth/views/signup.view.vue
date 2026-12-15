@@ -29,7 +29,7 @@
       <div v-if="signupStep === 'form' && serverConfig?.sign?.up !== false" class="d-flex flex-column ga-3 mb-6">
         <v-btn
           variant="flat"
-          :href="serverConfig?.oAuth?.google ? `${oAuth}/google` : undefined"
+          :href="serverConfig?.oAuth?.google ? oAuthUrl('google') : undefined"
           :disabled="!serverConfig?.oAuth?.google"
           :class="config.vuetify.theme.rounded"
           class="text-none text-body-medium text-white"
@@ -42,7 +42,7 @@
         </v-btn>
         <v-btn
           variant="flat"
-          :href="serverConfig?.oAuth?.apple ? `${oAuth}/apple` : undefined"
+          :href="serverConfig?.oAuth?.apple ? oAuthUrl('apple') : undefined"
           :disabled="!serverConfig?.oAuth?.apple"
           :class="config.vuetify.theme.rounded"
           class="text-none text-body-medium text-white"
@@ -318,6 +318,15 @@ export default {
     }
   },
   methods: {
+    /**
+     * @desc Sign-up URL of an OAuth provider. Carries the invite token of the link the
+     * person came from, so they join the organization that invited them.
+     * @param {string} provider - 'google' or 'apple'
+     * @returns {string}
+     */
+    oAuthUrl(provider) {
+      return `${this.oAuth}/${provider}${this.inviteToken ? `?inviteToken=${encodeURIComponent(this.inviteToken)}` : ''}`;
+    },
     /**
      * @desc Navigate to the post-auth destination. Prefers the live `?redirect=`
      * query (same-tab form submit) and falls back to the persisted record — the

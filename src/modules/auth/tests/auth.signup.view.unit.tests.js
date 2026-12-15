@@ -3,6 +3,7 @@ import { mount, flushPromises } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import { createVuetify } from 'vuetify';
 import { useSignupSteps } from '../../../lib/composables/useSignupSteps';
+import { apiBase } from '../../../lib/services/config';
 
 const signupMock = vi.hoisted(() => vi.fn());
 const fetchServerConfigMock = vi.hoisted(() => vi.fn().mockResolvedValue(null));
@@ -644,6 +645,21 @@ describe('auth.signup.view', () => {
     if (signup) signupMock.mockImplementation(signup);
     return mountView(makeFormStub(true), query);
   };
+
+  describe('OAuth buttons', () => {
+    it.each([
+      ['carry the token of the invite link', { inviteToken: 'tok+1' }, '?inviteToken=tok%2B1'],
+      ['stay bare without an invite link', {}, ''],
+    ])('%s', async (_label, query, suffix) => {
+      const wrapper = mountView(makeFormStub(), query);
+      await flushPromises();
+      wrapper.vm.serverConfig = { sign: { in: true, up: true }, oAuth: { google: true, apple: true } };
+      await flushPromises();
+
+      const hrefs = wrapper.findAll('a[href*="/auth/"]').map((a) => a.attributes('href'));
+      expect(hrefs).toEqual([`${apiBase()}/auth/google${suffix}`, `${apiBase()}/auth/apple${suffix}`]);
+    });
+  });
 
   describe('inviteToken normalization', () => {
     test('when $route.query.inviteToken is an array, takes the first element', async () => {
