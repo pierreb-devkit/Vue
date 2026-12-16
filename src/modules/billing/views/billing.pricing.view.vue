@@ -123,7 +123,7 @@
     <v-dialog v-model="downgradeDialog" max-width="480" @keydown.esc="cancelDowngrade">
       <v-card>
         <v-card-title class="text-title-medium font-weight-bold">Confirm plan change</v-card-title>
-        <v-card-text class="text-body-medium">{{ `You're switching from ${currentPlanName} to ${pendingDowngradePlanName}. Stripe will pro-rate the difference. Quota will reset at next billing cycle.` }}</v-card-text>
+        <v-card-text class="text-body-medium">{{ `You're switching from ${currentPlanName} to ${pendingDowngradePlanName}. Stripe will pro-rate the difference. The new quota applies right away.` }}</v-card-text>
         <v-card-actions class="ga-2">
           <v-btn variant="text" class="text-none" @click="cancelDowngrade">Cancel</v-btn>
           <v-btn color="primary" variant="flat" class="text-none" :loading="checkoutLoading" @click="confirmDowngrade">Continue to checkout</v-btn>
