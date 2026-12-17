@@ -1156,6 +1156,17 @@ describe('BillingPricingView — checkout gated on the server ability', () => {
     expect(store.createCheckout).not.toHaveBeenCalled();
   });
 
+  it('a customer on a paid plan cannot click the Free card', async () => {
+    updateAbilities([{ action: 'create', subject: 'BillingCheckout' }]);
+    store.subscription = { plan: 'pro', status: 'active' };
+    wrapper = mountPricing({ serverConfig: { organizations: { enabled: true } } });
+    await flushPromises();
+
+    const ctaOf = (id) => wrapper.vm.resolvedPlanItems.find((i) => i.id === id).cta;
+    expect(ctaOf('pro').label).toBe('Current Plan');
+    expect(ctaOf('free')).toMatchObject({ label: 'Get started', disabled: true });
+  });
+
   it('owner or admin with create BillingCheckout: CTA enabled, no hint, click starts checkout', async () => {
     updateAbilities([{ action: 'create', subject: 'BillingCheckout' }]);
     const assign = vi.fn();

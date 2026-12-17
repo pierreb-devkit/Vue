@@ -333,7 +333,8 @@ export default {
           ctaTo = { path: '/signup', query: { redirect: '/pricing' } };
         } else {
           ctaLabel = plan.cta;
-          ctaDisabled = pricingUnavailable || this.checkoutLoading || (!isFree && !activePriceId) || this.checkoutBlocked;
+          // Free is not a checkout: a paying customer leaves the plan on the billing page.
+          ctaDisabled = isFree || pricingUnavailable || this.checkoutLoading || !activePriceId || this.checkoutBlocked;
           ctaTo = null;
         }
 
