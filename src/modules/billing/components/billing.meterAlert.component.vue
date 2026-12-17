@@ -32,7 +32,7 @@ import { useMeterState } from '../composables/billing.useMeter';
 const ALERTS = {
   80: { color: 'warning', text: "You've used 80% of your weekly quota" },
   quota: { color: 'warning', text: 'Weekly quota reached — now using your extra units' },
-  empty: { color: 'error', text: 'No units remaining — weekly quota and extras are used up' },
+  empty: { color: 'error', text: 'No units remaining' },
 };
 const LEVELS = ['80', 'quota', 'empty'];
 
