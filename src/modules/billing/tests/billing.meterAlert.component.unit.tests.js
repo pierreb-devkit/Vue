@@ -147,6 +147,8 @@ describe('billing.meterAlert.component', () => {
     authState.isLoggedIn = false;
     authState.user = null;
     await nextTick();
+    expect(billingState.usageMeter).toBe(null);
+    await setMeter(250, 100, 0); // reply of the previous session, landing late
     authState.isLoggedIn = true;
     authState.user = { currentOrganization: 'org_b' };
     await nextTick();

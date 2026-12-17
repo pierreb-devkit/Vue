@@ -420,6 +420,14 @@ describe('core.navigation.component — colours', () => {
     });
   });
 
+  it('keeps top snackbars in place on desktop, where there is no menu button (#5001)', () => {
+    const vuetify = createVuetify({ components, directives, display: { mobileBreakpoint: 'xs' } });
+    const wrapper = mount(CoreNavigation, {
+      global: { plugins: [vuetify], mocks: { config: makeConfig() }, stubs: { 'router-link': true, 'v-navigation-drawer': true } },
+    });
+    expect(wrapper.classes()).not.toContain('devkit-nav-mobile');
+  });
+
   it('pins the mobile menu button with the position-fixed utility', async () => {
     coreStoreState.nav = [];
     coreStoreState.navBottom = [];
@@ -440,5 +448,7 @@ describe('core.navigation.component — colours', () => {
     expect(button.classes()).toContain('position-fixed');
     // jsdom drops color-mix() from inline styles, so only the placement is asserted here.
     expect(button.attributes('style')).toContain('top: 7px');
+    // Hook of the rule that keeps top snackbars clear of this button (#5001).
+    expect(wrapper.classes()).toContain('devkit-nav-mobile');
   });
 });
