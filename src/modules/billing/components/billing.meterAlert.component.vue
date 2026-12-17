@@ -127,6 +127,14 @@ export default {
   },
   watch: {
     /**
+     * @desc Drop the usage at sign-out, so the next user of this tab is never alerted
+     * on the previous user's meter.
+     * @param {boolean} loggedIn - Signed-in state
+     */
+    isLoggedIn(loggedIn) {
+      if (!loggedIn) this.billingStore.usageMeter = null;
+    },
+    /**
      * @desc On each fresh meter, show the toast of the level reached, once per org, week
      * and level. Watches the meter, not the level: a new week or another org can start
      * at the same level. Lower levels are marked too, so they do not fire afterwards.

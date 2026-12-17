@@ -138,6 +138,26 @@ describe('billing.meterAlert.component', () => {
     expect(wrapper.vm.meterAlert.visible).toBe(false);
   });
 
+  it("never alerts the next user of the tab on the previous user's meter", async () => {
+    const wrapper = mountAlert();
+    await setMeter(250, 100, 0);
+    expect(wrapper.vm.meterAlert.visible).toBe(true);
+    wrapper.vm.meterAlert.visible = false;
+
+    authState.isLoggedIn = false;
+    authState.user = null;
+    await nextTick();
+    authState.isLoggedIn = true;
+    authState.user = { currentOrganization: 'org_b' };
+    await nextTick();
+    expect(wrapper.vm.meterAlert.visible).toBe(false);
+
+    await setMeter(10, 100, 0);
+    expect(wrapper.vm.meterAlert.visible).toBe(false);
+    await setMeter(250, 100, 0);
+    expect(wrapper.vm.meterAlert).toMatchObject({ visible: true, color: 'error' });
+  });
+
   it('waits for the config when the meter lands first', async () => {
     authState.serverConfig = null;
     const wrapper = mountAlert();
