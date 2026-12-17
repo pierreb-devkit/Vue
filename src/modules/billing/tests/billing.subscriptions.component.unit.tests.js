@@ -1067,8 +1067,9 @@ describe('BillingSubscriptionsComponent — meterError (centralized snackbar, no
     const meterProgress = wrapper.findComponent({ name: 'BillingMeterProgressComponent' });
     expect(meterProgress.props('quota')).toBe(0);
     expect(meterProgress.props('overage')).toBe(30);
-    // Rendered state must not be pinned/error despite the positive raw overage prop
-    expect(meterProgress.vm.clampedProgress).toBe(0);
+    // Rendered state must not be pinned/error despite the positive raw overage prop:
+    // the share of the pack spent, 30 / (30 + 500), as on the nav gauge (#4997)
+    expect(meterProgress.vm.clampedProgress).toBe(6);
     expect(meterProgress.vm.thresholdColor).toBe('success');
   });
 });
@@ -1450,6 +1451,33 @@ describe('BillingSubscriptionsComponent — extras.balance pluralization (V6 P2)
     expect(meterProgress.props('owed')).toBe(200);
     expect(meterProgress.vm.clampedProgress).toBe(100);
     expect(wrapper.text()).not.toContain('units remaining');
+  });
+
+  it.each([
+    ['nothing owed, meter from the quota, when the quota covers the debt', { meterUsed: 100, meterQuota: 1000, extrasRemaining: -200 }, 'nothing owed', 10, 'success'],
+    ['nothing owed, full red meter, when the debt takes all the quota left', { meterUsed: 500, meterQuota: 1000, extrasRemaining: -500 }, 'nothing owed', 100, 'error'],
+    ['no units, full red meter, when a pack is spent to exactly 0 without a quota', { meterUsed: 700, meterQuota: 0, extrasRemaining: 0 }, 'no units remaining', 100, 'error'],
+  ])('renders %s (#4997)', async (_, usageMeter, chipText, progress, color) => {
+    store.usageMeter = usageMeter;
+    wrapper = mountSubscriptions({ serverConfig: { billing: { meterMode: true } } });
+    await flushPromises();
+    const chip = wrapper.find('.billing-subscriptions__extras-card .v-chip');
+    expect(chip.text()).toBe(chipText);
+    if (chipText === 'nothing owed') expect(chip.classes()).not.toContain('text-primary');
+    const meterProgress = wrapper.findComponent({ name: 'BillingMeterProgressComponent' });
+    expect(meterProgress.vm.clampedProgress).toBe(progress);
+    expect(meterProgress.vm.thresholdColor).toBe(color);
+  });
+
+  it('renders unlimited for an admin below zero, like the nav gauge (#4997)', async () => {
+    store.usageMeter = { meterUsed: 700, meterQuota: 0, extrasRemaining: -200 };
+    authState.user = { roles: ['admin'] };
+    wrapper = mountSubscriptions({ serverConfig: { billing: { meterMode: true } } });
+    await flushPromises();
+    expect(wrapper.find('.billing-subscriptions__extras-card .v-chip').text()).toBe('unlimited');
+    expect(wrapper.find('.billing-meter-progress__summary').text()).toBe('Unlimited');
+    expect(wrapper.text()).not.toContain('owed');
+    authState.user = null;
   });
 });
 

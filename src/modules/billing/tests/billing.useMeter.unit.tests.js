@@ -3,6 +3,7 @@ import { setActivePinia, createPinia } from 'pinia';
 import { mount } from '@vue/test-utils';
 import { defineComponent } from 'vue';
 import { useBillingStore } from '../stores/billing.store';
+import { useAuthStore } from '../../auth/stores/auth.store';
 import { __resetUseMeterForTests, useMeter } from '../composables/billing.useMeter';
 
 // Mock axios (used indirectly via store)
@@ -135,6 +136,9 @@ describe('useMeter composable', () => {
     ['quota 1600, 800 used, extras untouched', 800, 1600, 400, 50],
     ['quota 1000, 1300 used, extras 500 -> 200', 1300, 1000, 200, 100],
     ['quota 1000, 100 used, extras owing 50', 100, 1000, -50, 10],
+    ['quota 1000, 500 used, a debt of 500: nothing left', 500, 1000, -500, 100],
+    ['quota 1000, 500 used, a debt of 600: owes 100', 500, 1000, -600, 100],
+    ['no quota, new week, pack spent to exactly 0', 0, 0, 0, 100],
   ])('progress — %s → %i%%', (_label, meterUsed, meterQuota, extrasRemaining, expected) => {
     store.usageMeter = { meterUsed, meterQuota, extrasRemaining };
     const { result } = mountMeter({ pollIntervalMs: 0 });
@@ -147,8 +151,9 @@ describe('useMeter composable', () => {
     expect(result.progress.value).toBe(0);
   });
 
-  it('progress is 0 when quota and extras are 0 and nothing is used', () => {
-    store.usageMeter = { meterUsed: 0, meterQuota: 0, extrasRemaining: 0 };
+  it('progress is 0 while the meter is not loaded', () => {
+    store.usageMeter = null;
+    store.usageMeterRequests = 1; // still in flight
     const { result } = mountMeter({ pollIntervalMs: 0 });
     expect(result.progress.value).toBe(0);
   });
@@ -248,6 +253,18 @@ describe('useMeter composable', () => {
     store.usageMeter = meter;
     const { result } = mountMeter({ pollIntervalMs: 0 });
     expect(result.owed.value).toBe(expected);
+  });
+
+  // ── unlimited ─────────────────────────────────────────────────────────────
+
+  it.each([
+    [{ roles: ['user', 'admin'] }, true],
+    [{ roles: ['user'] }, false],
+    [null, false],
+  ])('unlimited for user %j is %s', (user, expected) => {
+    useAuthStore().user = user;
+    const { result } = mountMeter({ pollIntervalMs: 0 });
+    expect(result.unlimited.value).toBe(expected);
   });
 
   // ── netRemainingRaw ───────────────────────────────────────────────────────

@@ -71,6 +71,24 @@ describe('BillingMeterProgressComponent', () => {
     expect(wrapper.text()).toContain('100 owed');
   });
 
+  // ── progress + unlimited (#4997) ─────────────────────────────────────────
+
+  it('shows the progress given by the caller instead of used / quota', () => {
+    const wrapper = mountComponent({ used: 500, quota: 0, progress: 100 });
+    expect(wrapper.vm.clampedProgress).toBe(100);
+    expect(wrapper.vm.thresholdColor).toBe('error');
+    expect(wrapper.attributes('aria-label')).toBe('500 used (100%)');
+  });
+
+  it('shows "Unlimited" with no alarm when no limit applies, even when over and owing', () => {
+    const wrapper = mountComponent({ used: 1200, quota: 1000, overage: 200, owed: 200, progress: 100, unlimited: true });
+    expect(wrapper.vm.clampedProgress).toBe(0);
+    expect(wrapper.vm.thresholdColor).toBe('success');
+    expect(wrapper.find('.billing-meter-progress__summary').text()).toBe('Unlimited');
+    expect(wrapper.find('.text-error').exists()).toBe(false);
+    expect(wrapper.attributes('aria-label')).toBe('1200 used, Unlimited');
+  });
+
   // ── Color thresholds ─────────────────────────────────────────────────────
 
   it('returns success color when progress is below 70%', () => {

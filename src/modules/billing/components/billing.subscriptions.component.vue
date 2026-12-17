@@ -222,6 +222,8 @@
                 :overage="meterOverage"
                 :net-remaining-raw="meterNetRemainingRaw"
                 :owed="meterOwed"
+                :progress="meterProgress"
+                :unlimited="meterUnlimited"
                 label=""
               />
             </v-card>
@@ -251,10 +253,10 @@
               <p class="text-title-medium font-weight-medium mb-0">Extra units</p>
               <v-chip
                 variant="tonal"
-                :color="meterOwed > 0 ? 'error' : 'primary'"
+                :color="extrasChip.color"
                 size="small"
               >
-                {{ meterOwed > 0 ? `${meterOwed.toLocaleString()} owed` : meterExtras === 0 ? 'no units remaining' : meterExtras === 1 ? `${meterExtras} unit remaining` : `${meterExtras} units remaining` }}
+                {{ extrasChip.text }}
               </v-chip>
             </div>
             <!-- CTA: /pricing#units — single source of truth for pack pricing (feedback #7) -->
@@ -358,6 +360,8 @@ export default {
       overage: meterOverage,
       netRemainingRaw: meterNetRemainingRaw,
       owed: meterOwed,
+      progress: meterProgress,
+      unlimited: meterUnlimited,
     } = meter;
 
     const meterMode = computed(() => authStore.serverConfig?.billing?.meterMode === true);
@@ -389,6 +393,8 @@ export default {
       meterOverage,
       meterNetRemainingRaw,
       meterOwed,
+      meterProgress,
+      meterUnlimited,
       // Polling state (refs — auto-unwrapped on the instance)
       checkoutProcessing: polling.checkoutProcessing,
       checkoutTimeout: polling.checkoutTimeout,
@@ -417,6 +423,18 @@ export default {
   computed: {
     fetchLoading() {
       return this.billingStore.loading;
+    },
+    /**
+     * @desc Text and color of the "Extra units" chip. Extras below zero with nothing owed
+     * means the weekly quota still covers the debt.
+     * @returns {{ text: string, color: string|undefined }}
+     */
+    extrasChip() {
+      if (this.meterUnlimited) return { text: 'unlimited', color: 'primary' };
+      if (this.meterOwed > 0) return { text: `${this.meterOwed.toLocaleString()} owed`, color: 'error' };
+      if (this.meterExtras < 0) return { text: 'nothing owed', color: undefined };
+      if (this.meterExtras === 0) return { text: 'no units remaining', color: 'primary' };
+      return { text: `${this.meterExtras} ${this.meterExtras === 1 ? 'unit' : 'units'} remaining`, color: 'primary' };
     },
     /**
      * @desc Free-plan upgrade blurb, config-overridable. Devkit default: exact current
