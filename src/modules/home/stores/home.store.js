@@ -8,6 +8,7 @@ import axios from '../../../lib/services/axios';
 import config, { apiBase } from '../../../lib/services/config';
 import { createLogger } from '../../../lib/helpers/logger';
 import { isModuleActive } from '../../../lib/helpers/modules';
+import { useAuthStore } from '../../auth/stores/auth.store';
 
 const log = createLogger('home');
 
@@ -105,8 +106,8 @@ export const useHomeStore = defineStore('home', {
           return;
         }
         try {
-          // `__silent`: a visitor gets a 401 here, which must not read « Signin failed »
-          const res = await axios.get(`${api}/${endPoint}/stats`, { __silent: true });
+          // silent for a visitor only: the 401 they get here must not read « Signin failed »
+          const res = await axios.get(`${api}/${endPoint}/stats`, { __silent: !useAuthStore().isLoggedIn });
           item.value = res.data.data;
         } catch (err) {
           log.error(err);

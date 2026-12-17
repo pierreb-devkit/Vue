@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { setActivePinia, createPinia } from 'pinia';
 import { useHomeStore } from '../stores/home.store';
+import { useAuthStore } from '../../auth/stores/auth.store';
 import axios from '../../../lib/services/axios';
 import config from '../../../lib/services/config';
 
@@ -285,6 +286,18 @@ describe('Home Store', () => {
   describe('getStatistics', () => {
     beforeEach(() => axios.get.mockReset());
 
+    it.each([[false, true], [true, false]])('signed in: %s → silent request: %s', async (isLoggedIn, silent) => {
+      // a visitor's 401 must not show « Signin failed », an expired session must
+      if (isLoggedIn) Object.assign(useAuthStore(), { cookieExpire: Date.now() + 60000, auth: true });
+      const homeStore = useHomeStore();
+      homeStore.statistics = [{ title: 'Tasks', value: '0', source: 'tasks' }];
+      axios.get.mockResolvedValue({ data: { data: 150 } });
+
+      await homeStore.getStatistics();
+
+      expect(axios.get.mock.calls[0][1]).toEqual({ __silent: silent });
+    });
+
     it('fetches each item that names a source and fills its value', async () => {
       const homeStore = useHomeStore();
       homeStore.statistics = [
@@ -299,8 +312,6 @@ describe('Home Store', () => {
       expect(axios.get).toHaveBeenCalledTimes(2);
       expect(axios.get.mock.calls.map(([url]) => url).some((u) => u.endsWith('/tasks/stats'))).toBe(true);
       expect(axios.get.mock.calls.map(([url]) => url).some((u) => u.endsWith('/account/stats'))).toBe(true);
-      // silent: a visitor's 401 must not show « Signin failed »
-      expect(axios.get.mock.calls.every(([, options]) => options?.__silent === true)).toBe(true);
       expect(homeStore.statistics.map((i) => i.value)).toEqual([150, 1000, '50m']);
     });
 
