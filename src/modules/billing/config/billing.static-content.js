@@ -274,6 +274,11 @@ export const signupGrant = {
  * filling both slots on one tab warns and keeps the plans slot. `annualToggle` is
  * display-optional: absent or falsy ⇒ the annual toggle is disabled on that tab.
  *
+ * Optional display keys of a plans tab, all off by default:
+ *   - `columns: 4`                : four cards per row on desktop (two on tablet) instead of three.
+ *   - `annualDisplay: 'perMonth'` : the yearly price shows divided by 12, with « billed $X a year » under it.
+ *   - `annualChip: '2 months free'` : chip text on the yearly price instead of « Save N% ».
+ *
  * Any number of tabs is supported, in the order declared here. Nothing in the stack
  * knows what a tab sells — no tab id, label or count is special-cased.
  *
@@ -281,7 +286,7 @@ export const signupGrant = {
  * the devkit ships the same two tabs it always rendered):
  *   { id: 'teams', label: 'Teams', annualToggle: true, plans: [ ... ], packs: null }
  *
- * @type {Array<{id: string, label: string, annualToggle?: boolean, plans: Array<Object>|null, packs: Array<Object>|null}>}
+ * @type {Array<{id: string, label: string, annualToggle?: boolean, columns?: 3|4, annualDisplay?: 'perYear'|'perMonth', annualChip?: string, plans: Array<Object>|null, packs: Array<Object>|null}>}
  */
 export const tabs = [
   { id: 'plans', label: 'Plans', annualToggle: true, plans, packs: null },

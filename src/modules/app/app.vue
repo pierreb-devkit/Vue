@@ -230,4 +230,9 @@ export default {
     color: rgb(var(--v-theme-secondary));
   }
 }
+
+/* Vuetify's 344px minimum runs off the left edge of a screen under 360px. */
+.v-snackbar__wrapper {
+  min-width: min(344px, calc(100vw - 16px));
+}
 </style>

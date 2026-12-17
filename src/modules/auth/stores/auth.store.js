@@ -97,6 +97,9 @@ export const useAuthStore = defineStore('auth', {
     },
     /** @type {{ orgId: string, orgName: string } | null} */
     suggestedJoin: null,
+    // Set when a signed-in user is signed out: the router guard turns the next
+    // navigation into a full page load, so no store keeps that user's data.
+    reloadOnNextNavigation: false,
   }),
 
   getters: {
@@ -362,6 +365,10 @@ export const useAuthStore = defineStore('auth', {
       } catch {
         // Never trap the user logged-in on backend failure.
       }
+
+      // This action clears the auth store only. No user loaded (an expired session
+      // found at start-up) = nothing to drop.
+      if (this.user) this.reloadOnNextNavigation = true;
 
       this.auth = false;
       this.cookieExpire = 0;

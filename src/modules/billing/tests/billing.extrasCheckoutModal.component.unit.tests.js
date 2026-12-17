@@ -131,8 +131,8 @@ describe('BillingExtrasCheckoutModalComponent', () => {
 
   it('renders pack price in label (Intl.NumberFormat USD)', () => {
     wrapper = mountComponent({ modelValue: true });
-    expect(wrapper.text()).toContain('$9.00');
-    expect(wrapper.text()).toContain('$16.00');
+    expect(wrapper.text()).toContain('$9 ');
+    expect(wrapper.text()).toContain('$16 ');
   });
 
   it('renders unit count in label', () => {

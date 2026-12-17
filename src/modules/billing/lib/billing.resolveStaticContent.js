@@ -51,13 +51,16 @@ import {
  *     module load, where the contract is crash-safe coercion — so it warns, never throws.
  *   - `annualToggle` is display-optional: absent or falsy ⇒ the annual toggle is disabled
  *     while that tab is active.
+ *   - `columns` is the number of plan cards per row on desktop: 4, else 3 (default).
+ *   - `annualDisplay: 'perMonth'` shows a yearly price per month; anything else = per year.
+ *   - `annualChip` replaces the « Save N% » chip text; absent ⇒ null.
  *
  * @param {Array<Object>} raw - Configured tabs (project override or devkit default).
  * @param {Array<Object>} defaultTabs - Devkit default tabs, used when `raw` is unusable.
  * @param {boolean} [wasProvided] - True when the caller's config explicitly set the `tabs`
  *   key (even to an unusable value). Absent-key callers omit this, which keeps the
  *   devkit-default path silent — only an explicit-but-unusable value warns.
- * @returns {Array<{id: string, label: string, annualToggle: boolean, plans: Array|null, packs: Array|null}>}
+ * @returns {Array<{id: string, label: string, annualToggle: boolean, columns: 3|4, annualDisplay: 'perYear'|'perMonth', annualChip: string|null, plans: Array|null, packs: Array|null}>}
  */
 export function normalizeTabs(raw, defaultTabs, wasProvided) {
   const usable = Array.isArray(raw) && raw.length > 0;
@@ -91,6 +94,9 @@ export function normalizeTabs(raw, defaultTabs, wasProvided) {
         id: typeof tab.id === 'string' && tab.id ? tab.id : String(index),
         label: typeof tab.label === 'string' ? tab.label : '',
         annualToggle: !!tab.annualToggle,
+        columns: tab.columns === 4 ? 4 : 3,
+        annualDisplay: tab.annualDisplay === 'perMonth' ? 'perMonth' : 'perYear',
+        annualChip: typeof tab.annualChip === 'string' && tab.annualChip ? tab.annualChip : null,
         plans,
         packs,
       };
