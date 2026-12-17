@@ -35,35 +35,13 @@ function fetchMissingMeterData(billingStore) {
 }
 
 /**
- * @desc Composable exposing meter-based usage helpers for compute billing.
- * Polls the API at a configurable interval and exposes reactive derived state.
- * @param {Object} [opts] - Options
- * @param {number} [opts.pollIntervalMs=30000] - Polling interval in ms; set to 0 to disable
- * @param {boolean} [opts.refreshOnFocus=true] - Auto-refresh when tab regains visibility (resolves multi-tab stale state)
- * @returns {{
- *   used: import('vue').ComputedRef<number>,
- *   quota: import('vue').ComputedRef<number>,
- *   extras: import('vue').ComputedRef<number>,
- *   breakdown: import('vue').ComputedRef<Object>,
- *   progress: import('vue').ComputedRef<number>,
- *   breakdownPercent: import('vue').ComputedRef<Object>,
- *   totalRemaining: import('vue').ComputedRef<number>,
- *   owed: import('vue').ComputedRef<number>,
- *   unlimited: import('vue').ComputedRef<boolean>,
- *   netRemainingRaw: import('vue').ComputedRef<number>,
- *   overage: import('vue').ComputedRef<number>,
- *   meterError: import('vue').Ref<Error|null>,
- *   refresh: () => Promise<[Object, Object]>,
- *   purchasePack: (packId: string) => Promise<void>
- * }}
+ * @desc Values derived from the billing store, with no fetch and no polling: safe in a
+ * component mounted on every page, signed in or not. `useMeter` adds the loading.
+ * @returns {Object} The computed refs documented on `useMeter`
  */
-export function useMeter({ pollIntervalMs = 30000, refreshOnFocus = true } = {}) {
+export function useMeterState() {
   const billingStore = useBillingStore();
   const authStore = useAuthStore();
-  consumerCount += 1;
-
-  /** @type {import('vue').Ref<Error|null>} Last error from a background refresh or initial fetch. Shared across all consumers. */
-  const meterError = sharedMeterError; // all consumers share one ref
 
   /** @type {import('vue').ComputedRef<boolean>} True once the usage meter is loaded: no alarm before that */
   const loaded = computed(() => Number.isFinite(billingStore.usageMeter?.meterQuota));
@@ -160,6 +138,39 @@ export function useMeter({ pollIntervalMs = 30000, refreshOnFocus = true } = {})
    */
   const overage = computed(() => Math.max(0, used.value - quota.value));
 
+  return { used, quota, extras, breakdown, progress, breakdownPercent, totalRemaining, owed, unlimited, netRemainingRaw, overage };
+}
+
+/**
+ * @desc Composable exposing meter-based usage helpers for compute billing.
+ * Polls the API at a configurable interval and exposes reactive derived state.
+ * @param {Object} [opts] - Options
+ * @param {number} [opts.pollIntervalMs=30000] - Polling interval in ms; set to 0 to disable
+ * @param {boolean} [opts.refreshOnFocus=true] - Auto-refresh when tab regains visibility (resolves multi-tab stale state)
+ * @returns {{
+ *   used: import('vue').ComputedRef<number>,
+ *   quota: import('vue').ComputedRef<number>,
+ *   extras: import('vue').ComputedRef<number>,
+ *   breakdown: import('vue').ComputedRef<Object>,
+ *   progress: import('vue').ComputedRef<number>,
+ *   breakdownPercent: import('vue').ComputedRef<Object>,
+ *   totalRemaining: import('vue').ComputedRef<number>,
+ *   owed: import('vue').ComputedRef<number>,
+ *   unlimited: import('vue').ComputedRef<boolean>,
+ *   netRemainingRaw: import('vue').ComputedRef<number>,
+ *   overage: import('vue').ComputedRef<number>,
+ *   meterError: import('vue').Ref<Error|null>,
+ *   refresh: () => Promise<[Object, Object]>,
+ *   purchasePack: (packId: string) => Promise<void>
+ * }}
+ */
+export function useMeter({ pollIntervalMs = 30000, refreshOnFocus = true } = {}) {
+  const billingStore = useBillingStore();
+  consumerCount += 1;
+
+  /** @type {import('vue').Ref<Error|null>} Last error from a background refresh or initial fetch. Shared across all consumers. */
+  const meterError = sharedMeterError; // all consumers share one ref
+
   /**
    * @desc Trigger parallel refresh of meter usage and extras balance.
    * @returns {Promise<[Object, Object]>} Both resolved values
@@ -229,17 +240,7 @@ export function useMeter({ pollIntervalMs = 30000, refreshOnFocus = true } = {})
   const purchasePack = (packId) => billingStore.createExtrasCheckout(packId);
 
   return {
-    used,
-    quota,
-    extras,
-    breakdown,
-    progress,
-    breakdownPercent,
-    totalRemaining,
-    owed,
-    unlimited,
-    netRemainingRaw,
-    overage,
+    ...useMeterState(),
     meterError,
     refresh,
     purchasePack,

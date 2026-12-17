@@ -1,5 +1,5 @@
 <template>
-  <!-- billing.alerts.threshold80 / threshold100 toasts — emitted once per meter week cycle.
+  <!-- Usage toasts (80 %, quota reached, nothing left) — emitted once per meter week cycle.
        Gated by `isLoggedIn && meterMode` so non-billing apps stay dormant. -->
   <v-snackbar
     v-if="isLoggedIn && meterMode"
@@ -23,20 +23,34 @@
  */
 import { useAuthStore } from '../../auth/stores/auth.store';
 import { useBillingStore } from '../stores/billing.store';
+import { useMeterState } from '../composables/billing.useMeter';
 
 /**
- * @desc In-app compute threshold toast (80 % / 100 % of the weekly quota).
+ * @desc Toast of each usage level, lowest first. `quota` = the weekly quota is used but
+ * extras are left; `empty` = nothing left to spend, the server refuses the work.
+ */
+const ALERTS = {
+  80: { color: 'warning', text: "You've used 80% of your weekly quota" },
+  quota: { color: 'warning', text: 'Weekly quota reached — now using your extra units' },
+  empty: { color: 'error', text: 'No units remaining — weekly quota and extras are used up' },
+};
+const LEVELS = ['80', 'quota', 'empty'];
+
+/**
+ * @desc In-app usage toast, from the same values as the nav gauge and the billing page.
  * Mounted once at the app shell by `billing.app.js` (via `useShellExtras`),
  * only while the billing module is active.
  */
 export default {
   name: 'BillingMeterAlert',
   /**
-   * @desc Wire the auth and billing stores once.
-   * @returns {{ authStore: Object, billingStore: Object }}
+   * @desc Wire the stores and the shared meter values once. `useMeterState`, not
+   * `useMeter`: this component is mounted on every page and must not fetch or poll.
+   * @returns {Object}
    */
   setup() {
-    return { authStore: useAuthStore(), billingStore: useBillingStore() };
+    const { progress: meterProgress, quota: meterQuota, totalRemaining, unlimited } = useMeterState();
+    return { authStore: useAuthStore(), billingStore: useBillingStore(), meterProgress, meterQuota, totalRemaining, unlimited };
   },
   data() {
     return {
@@ -54,7 +68,7 @@ export default {
        * Deduplication guard so the same threshold is only toasted once per billing week
        * per organization. Including the org ID prevents cross-org suppression when
        * the user switches organizations within the same billing week.
-       * Format: `"{orgId}:{weekKey}:{level}"` — e.g. `"org_abc:2026-W18:80"`.
+       * Format: `"{orgId}:{weekKey}:{level}"` — e.g. `"org_abc:2026-W18:quota"`.
        * @type {Set<string>}
        */
       meterAlertedKeys: new Set(),
@@ -74,14 +88,15 @@ export default {
       return this.authStore.serverConfig?.billing?.meterMode === true;
     },
     /**
-     * @desc Reactive meter progress percentage (0–100) for threshold watches.
-     * Derived from billingStore.usageMeter, returns 0 when no data.
-     * @returns {number}
+     * @desc Usage level to announce, null when there is nothing to say: no limit
+     * (global admin), meter not loaded, or under 80 %. The 80 % toast is about the
+     * weekly quota, so a plan without one goes straight to `empty`.
+     * @returns {'80'|'quota'|'empty'|null}
      */
-    meterProgress() {
-      const meter = this.billingStore.usageMeter;
-      if (!meter || !meter.meterQuota) return 0;
-      return Math.max(0, Math.min(100, Math.round((meter.meterUsed / meter.meterQuota) * 100)));
+    alertLevel() {
+      if (this.unlimited || this.meterProgress < 80) return null;
+      if (this.meterProgress < 100) return this.meterQuota > 0 ? '80' : null;
+      return this.totalRemaining > 0 ? 'quota' : 'empty';
     },
     /**
      * @desc Current meter week key — used to namespace dedup guards so alerts
@@ -104,38 +119,17 @@ export default {
   },
   watch: {
     /**
-     * @desc Fire a warning toast once per week cycle when meter crosses 80 % / 100 %.
-     * Uses `meterAlertedKeys` set to dedup — key format: `"{orgId}:{weekKey}:{level}"`.
+     * @desc Show the toast of the level reached, once per org, week and level. Levels
+     * below it are marked too, so they do not fire afterwards.
      * Gated on `meterMode && isLoggedIn` so non-billing apps stay dormant.
-     * @param {number} newVal - Updated progress percentage
+     * @param {'80'|'quota'|'empty'|null} level - Level reached
      */
-    meterProgress(newVal) {
-      if (!this.meterMode || !this.isLoggedIn) return;
-      const orgId = this.activeOrgId;
-      const weekKey = this.meterWeekKey ?? 'unknown';
-      if (newVal >= 100) {
-        const key = `${orgId}:${weekKey}:100`;
-        if (!this.meterAlertedKeys.has(key)) {
-          this.meterAlertedKeys.add(key);
-          this.meterAlert = {
-            visible: true,
-            color: 'error',
-            text: 'Quota reached — extras consumed',
-          };
-          // Also suppress the 80 dedup so it doesn't fire afterwards
-          this.meterAlertedKeys.add(`${orgId}:${weekKey}:80`);
-        }
-      } else if (newVal >= 80) {
-        const key = `${orgId}:${weekKey}:80`;
-        if (!this.meterAlertedKeys.has(key)) {
-          this.meterAlertedKeys.add(key);
-          this.meterAlert = {
-            visible: true,
-            color: 'warning',
-            text: "You've used 80% of your weekly quota",
-          };
-        }
-      }
+    alertLevel(level) {
+      if (!level || !this.meterMode || !this.isLoggedIn) return;
+      const prefix = `${this.activeOrgId}:${this.meterWeekKey ?? 'unknown'}`;
+      if (this.meterAlertedKeys.has(`${prefix}:${level}`)) return;
+      LEVELS.slice(0, LEVELS.indexOf(level) + 1).forEach((l) => this.meterAlertedKeys.add(`${prefix}:${l}`));
+      this.meterAlert = { visible: true, ...ALERTS[level] };
     },
   },
 };

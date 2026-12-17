@@ -83,11 +83,10 @@ export default {
    * to spend), exposed
    * directly as `pctUsed` (matches the server's threshold-alert formula exactly —
    * see the computed docblock removed from here, kept as this comment). Deliberately
-   * NOT based on totalQuota (quota + extras): mixing an extras-inclusive denominator
+   * NOT based on quota + extras: mixing an extras-inclusive denominator
    * into this figure is what let the gauge sit green while the server was alerting
-   * at 80%/100% on the same account. totalQuota (computed below) stays for
-   * totalRemaining/totalDisplay/equivalenceChips, which legitimately describe
-   * extras-inclusive capacity.
+   * at 80%/100% on the same account. totalRemaining serves the tooltip total and the
+   * equivalence chips, which legitimately describe extras-inclusive capacity.
    * pollIntervalMs: 0 disables the composable's own polling interval; refreshOnFocus:
    * false skips its document-visibilitychange listener too — the mounted()/
    * beforeUnmount() window-focus listener below already covers "refresh when the
@@ -100,8 +99,8 @@ export default {
   setup() {
     const billingStore = useBillingStore();
     const authStore = useAuthStore();
-    const { progress: pctUsed, owed, unlimited: isAdmin } = useMeter({ pollIntervalMs: 0, refreshOnFocus: false });
-    return { billingStore, authStore, pctUsed, owed, isAdmin };
+    const { progress: pctUsed, owed, totalRemaining, unlimited: isAdmin } = useMeter({ pollIntervalMs: 0, refreshOnFocus: false });
+    return { billingStore, authStore, pctUsed, owed, totalRemaining, isAdmin };
   },
 
   data() {
@@ -136,14 +135,13 @@ export default {
     },
 
     /**
-     * @desc Total available compute quota: base allocation + extras purchased.
-     * Excludes meterUsed (consumed units).
+     * @desc Units the user can spend plus those already used: the total shown in the
+     * tooltip. Built from what is left, since extras already exclude the usage past
+     * the quota.
      * @returns {number}
      */
-    totalQuota() {
-      if (!this.usageMeter) return 0;
-      const { meterQuota = 0, extrasRemaining = 0 } = this.usageMeter;
-      return meterQuota + extrasRemaining;
+    totalUnits() {
+      return this.meterUsed + this.unitsLeft;
     },
 
     /**
@@ -177,13 +175,12 @@ export default {
     },
 
     /**
-     * @desc Remaining compute the gauge can still spend: total quota (included +
-     * extras) minus consumed, floored at 0. Consistent with the used/total figures
-     * shown in the tooltip; drives the equivalence-chip estimates.
+     * @desc Units still to spend, floored at 0 (0 until the meter loads). Drives the
+     * tooltip total and the equivalence-chip estimates.
      * @returns {number}
      */
-    totalRemaining() {
-      return Math.max(0, this.totalQuota - this.meterUsed);
+    unitsLeft() {
+      return this.usageMeter ? Math.max(0, this.totalRemaining) : 0;
     },
 
     /**
@@ -198,11 +195,11 @@ export default {
 
     /**
      * @desc Human-readable remaining-capacity chips derived from the equivalence unit
-     * costs: count = floor(totalRemaining / unitCost). Only consumption-scaled kinds
+     * costs: count = floor(unitsLeft / unitCost). Only consumption-scaled kinds
      * (easy/hard) with a finite positive unitCost render — this guards against
      * division-by-zero / Infinity and drops the non-consumption 'feature' kind.
      * Works identically for per-period and one-shot grants (no special branch): when
-     * the quota is a one-shot total, totalRemaining is simply the remaining grant.
+     * the quota is a one-shot total, unitsLeft is simply the remaining grant.
      * @returns {Array<{kind: string, count: number, label: string}>}
      */
     equivalenceChips() {
@@ -217,7 +214,7 @@ export default {
         )
         .map((e) => ({
           kind: e.kind,
-          count: Math.floor(this.totalRemaining / e.unitCost),
+          count: Math.floor(this.unitsLeft / e.unitCost),
           label: e.label,
         }));
     },
@@ -227,7 +224,7 @@ export default {
     },
 
     totalDisplay() {
-      return this.totalQuota.toLocaleString();
+      return this.totalUnits.toLocaleString();
     },
 
     resetLabel() {
