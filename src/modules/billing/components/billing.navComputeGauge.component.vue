@@ -10,6 +10,9 @@
   defines billing.equivalences (rendered via BillingEquivalencesChipsComponent).
   Admin users see a permanent ∞ rainbow state (no quota applies).
 
+  Balance below zero: the ring is full and red, and the label reads "N owed" in red
+  instead of the quota percentage.
+
   Click → navigates to /users/billing.
   Auto-fetches on mount + on window.focus.
   The ring fades/scales in on mount and pulses when usage nears exhaustion
@@ -23,7 +26,7 @@
       <v-list-item
         v-bind="tooltipProps"
         :to="'/users/billing'"
-        :aria-label="isAdmin ? 'Compute usage: unlimited (admin)' : `Compute usage: ${usageMeter ? pctUsed + '% of quota' : '—'}`"
+        :aria-label="isAdmin ? 'Compute usage: unlimited (admin)' : `Compute usage: ${usageLabel}`"
         aria-haspopup="true"
         :aria-expanded="tooltipOpen ? 'true' : 'false'"
         @touchstart.passive="onTouchActivate"
@@ -34,7 +37,7 @@
           <!-- Standard: color-coded progress ring (mount fade/scale-in; pulses near exhaustion) -->
           <div v-else class="nav-gauge-ring-enter me-8">
             <v-progress-circular
-              :model-value="pctUsed"
+              :model-value="owed > 0 ? 100 : pctUsed"
               :color="iconColor"
               :class="{ 'nav-gauge-ring-alert': isLow }"
               size="24"
@@ -46,12 +49,13 @@
         <v-list-item-title v-if="isAdmin">
           <span class="admin-rainbow admin-rainbow--text" aria-hidden="true">∞</span>
         </v-list-item-title>
-        <v-list-item-title v-else>{{ usageMeter ? `${pctUsed}% of quota` : '—' }}</v-list-item-title>
+        <v-list-item-title v-else :class="{ 'text-error': owed > 0 }">{{ usageLabel }}</v-list-item-title>
       </v-list-item>
     </template>
     <div v-if="isAdmin">Admin — unlimited compute</div>
     <template v-else>
-      <div>{{ usedDisplay }} / {{ totalDisplay }} compute</div>
+      <div v-if="owed > 0">{{ usedDisplay }} compute used, {{ usageLabel }}</div>
+      <div v-else>{{ usedDisplay }} / {{ totalDisplay }} compute</div>
       <div v-if="resetLabel">{{ resetLabel }}</div>
       <BillingEquivalencesChipsComponent
         v-if="equivalenceChips.length"
@@ -96,8 +100,8 @@ export default {
   setup() {
     const billingStore = useBillingStore();
     const authStore = useAuthStore();
-    const { progress: pctUsed } = useMeter({ pollIntervalMs: 0, refreshOnFocus: false });
-    return { billingStore, authStore, pctUsed };
+    const { progress: pctUsed, owed } = useMeter({ pollIntervalMs: 0, refreshOnFocus: false });
+    return { billingStore, authStore, pctUsed, owed };
   },
 
   data() {
@@ -152,11 +156,23 @@ export default {
     },
 
     /**
+     * @desc Usage text of the nav item and its aria-label: the units owed when the
+     * balance is below zero, else the quota percentage, '—' before the meter loads.
+     * @returns {string}
+     */
+    usageLabel() {
+      if (!this.usageMeter) return '—';
+      if (this.owed > 0) return `${this.owed.toLocaleString()} owed`;
+      return `${this.pctUsed}% of quota`;
+    },
+
+    /**
      * @desc Vuetify color token based on usage threshold (80% warning, 100% error).
+     * A balance below zero is always error, whatever share of the quota is used.
      * @returns {string}
      */
     iconColor() {
-      if (this.pctUsed >= 100) return 'error';
+      if (this.owed > 0 || this.pctUsed >= 100) return 'error';
       if (this.pctUsed >= 80) return 'warning';
       return 'success';
     },

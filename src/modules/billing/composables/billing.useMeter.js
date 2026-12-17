@@ -47,6 +47,7 @@ function fetchMissingMeterData(billingStore) {
  *   progress: import('vue').ComputedRef<number>,
  *   breakdownPercent: import('vue').ComputedRef<Object>,
  *   totalRemaining: import('vue').ComputedRef<number>,
+ *   owed: import('vue').ComputedRef<number>,
  *   netRemainingRaw: import('vue').ComputedRef<number>,
  *   overage: import('vue').ComputedRef<number>,
  *   meterError: import('vue').Ref<Error|null>,
@@ -113,10 +114,19 @@ export function useMeter({ pollIntervalMs = 30000, refreshOnFocus = true } = {})
 
   /**
    * @type {import('vue').ComputedRef<number>}
-   * Sum of remaining included quota and extras credits (floor 0).
-   * Used by progress bars and visual indicators — always >= 0 (backward-compat).
+   * Signed balance: remaining included quota (floor 0) plus the extras balance, the
+   * same formula the server gates on. Negative when the extras balance is overdrawn
+   * by more than the quota still left.
    */
   const totalRemaining = computed(() => Math.max(0, quota.value - used.value) + extras.value);
+
+  /**
+   * @type {import('vue').ComputedRef<number>}
+   * Units owed: how far the balance is below zero, 0 otherwise.
+   * Not derived from netRemainingRaw: the server already debits usage past the quota
+   * from extras, so that figure counts the same overflow twice.
+   */
+  const owed = computed(() => Math.max(0, -totalRemaining.value));
 
   /**
    * @type {import('vue').ComputedRef<number>}
@@ -210,6 +220,7 @@ export function useMeter({ pollIntervalMs = 30000, refreshOnFocus = true } = {})
     progress,
     breakdownPercent,
     totalRemaining,
+    owed,
     netRemainingRaw,
     overage,
     meterError,
