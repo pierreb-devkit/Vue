@@ -1436,8 +1436,9 @@ describe('BillingSubscriptionsComponent — extras.balance pluralization (V6 P2)
     store.usageMeter = { ...store.usageMeter, extrasRemaining: 0 };
     wrapper = mountSubscriptions({ serverConfig: { billing: { meterMode: true } } });
     await flushPromises();
-    // 0 units — zero form: "no units remaining"
+    // 0 units — zero form: "no units remaining", no alarm while the quota is not spent
     expect(wrapper.text()).toContain('no units remaining');
+    expect(wrapper.find('.billing-subscriptions__extras-card .v-chip').classes()).toContain('text-primary');
   });
 
   it('renders the units owed in red, with a full meter, when the balance is below zero (#4995)', async () => {
@@ -1455,7 +1456,7 @@ describe('BillingSubscriptionsComponent — extras.balance pluralization (V6 P2)
 
   it.each([
     ['nothing owed, meter from the quota, when the quota covers the debt', { meterUsed: 100, meterQuota: 1000, extrasRemaining: -200 }, 'nothing owed', 10, 'success'],
-    ['nothing owed, full red meter, when the debt takes all the quota left', { meterUsed: 500, meterQuota: 1000, extrasRemaining: -500 }, 'nothing owed', 100, 'error'],
+    ['no units, full red meter, when the debt takes all the quota left', { meterUsed: 500, meterQuota: 1000, extrasRemaining: -500 }, 'no units remaining', 100, 'error'],
     ['no units, full red meter, when a pack is spent to exactly 0 without a quota', { meterUsed: 700, meterQuota: 0, extrasRemaining: 0 }, 'no units remaining', 100, 'error'],
   ])('renders %s (#4997)', async (_, usageMeter, chipText, progress, color) => {
     store.usageMeter = usageMeter;
@@ -1463,7 +1464,8 @@ describe('BillingSubscriptionsComponent — extras.balance pluralization (V6 P2)
     await flushPromises();
     const chip = wrapper.find('.billing-subscriptions__extras-card .v-chip');
     expect(chip.text()).toBe(chipText);
-    if (chipText === 'nothing owed') expect(chip.classes()).not.toContain('text-primary');
+    expect(chip.classes()).not.toContain('text-primary');
+    expect(chip.classes().includes('text-error')).toBe(color === 'error');
     const meterProgress = wrapper.findComponent({ name: 'BillingMeterProgressComponent' });
     expect(meterProgress.vm.clampedProgress).toBe(progress);
     expect(meterProgress.vm.thresholdColor).toBe(color);

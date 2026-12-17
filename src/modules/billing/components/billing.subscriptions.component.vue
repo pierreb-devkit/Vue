@@ -362,6 +362,7 @@ export default {
       owed: meterOwed,
       progress: meterProgress,
       unlimited: meterUnlimited,
+      totalRemaining: meterTotalRemaining,
     } = meter;
 
     const meterMode = computed(() => authStore.serverConfig?.billing?.meterMode === true);
@@ -395,6 +396,7 @@ export default {
       meterOwed,
       meterProgress,
       meterUnlimited,
+      meterTotalRemaining,
       // Polling state (refs — auto-unwrapped on the instance)
       checkoutProcessing: polling.checkoutProcessing,
       checkoutTimeout: polling.checkoutTimeout,
@@ -425,15 +427,15 @@ export default {
       return this.billingStore.loading;
     },
     /**
-     * @desc Text and color of the "Extra units" chip. Extras below zero with nothing owed
-     * means the weekly quota still covers the debt.
+     * @desc Text and color of the "Extra units" chip. Extras below zero with units
+     * left to spend means the weekly quota covers the debt.
      * @returns {{ text: string, color: string|undefined }}
      */
     extrasChip() {
       if (this.meterUnlimited) return { text: 'unlimited', color: 'primary' };
       if (this.meterOwed > 0) return { text: `${this.meterOwed.toLocaleString()} owed`, color: 'error' };
-      if (this.meterExtras < 0) return { text: 'nothing owed', color: undefined };
-      if (this.meterExtras === 0) return { text: 'no units remaining', color: 'primary' };
+      if (this.meterExtras < 0 && this.meterTotalRemaining > 0) return { text: 'nothing owed', color: undefined };
+      if (this.meterExtras <= 0) return { text: 'no units remaining', color: this.meterProgress >= 100 ? 'error' : 'primary' };
       return { text: `${this.meterExtras} ${this.meterExtras === 1 ? 'unit' : 'units'} remaining`, color: 'primary' };
     },
     /**
