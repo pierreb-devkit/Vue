@@ -139,6 +139,8 @@ describe('useMeter composable', () => {
     ['quota 1000, 500 used, a debt of 500: nothing left', 500, 1000, -500, 100],
     ['quota 1000, 500 used, a debt of 600: owes 100', 500, 1000, -600, 100],
     ['no quota, new week, pack spent to exactly 0', 0, 0, 0, 100],
+    ['quota 1000, 999 used: 1 unit left, not rounded up', 999, 1000, 0, 99],
+    ['no quota, 500 used, 1 unit left, not rounded up', 500, 0, 1, 99],
   ])('progress — %s → %i%%', (_label, meterUsed, meterQuota, extrasRemaining, expected) => {
     store.usageMeter = { meterUsed, meterQuota, extrasRemaining };
     const { result } = mountMeter({ pollIntervalMs: 0 });
@@ -151,11 +153,13 @@ describe('useMeter composable', () => {
     expect(result.progress.value).toBe(0);
   });
 
-  it('progress is 0 while the meter is not loaded', () => {
+  it('progress and owed are 0 while the meter is not loaded, even when the extras balance is already negative', () => {
     store.usageMeter = null;
     store.usageMeterRequests = 1; // still in flight
+    store.extrasBalance = { balance: -200, packsAvailable: [] };
     const { result } = mountMeter({ pollIntervalMs: 0 });
     expect(result.progress.value).toBe(0);
+    expect(result.owed.value).toBe(0);
   });
 
   it('progress is 100 when quota is 0, the pack is spent to exactly 0 and something was used', () => {
