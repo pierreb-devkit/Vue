@@ -1,5 +1,5 @@
 <template>
-  <div v-if="isLoggedIn && hasOrganization">
+  <div v-if="isLoggedIn && hasOrganization" :class="{ 'devkit-nav-mobile': $vuetify.display.mobile }">
     <!-- Mobile drawer acces -->
     <v-btn
       v-if="$vuetify.display.mobile && !drawer"
@@ -300,6 +300,22 @@ export default {
   },
 };
 </script>
+
+<style>
+/* The mobile menu button sits above everything at the top left (7px + 48px high). On a
+   narrow screen a top snackbar spans the full width, so it starts below the button, less
+   the header height it already clears. Not scoped: snackbars live outside this component.
+   749px: widest screen where a snackbar (672px max) can still reach the button. */
+@media (max-width: 749px) {
+  body:has(.devkit-nav-mobile) .v-snackbar.v-snackbar--top {
+    margin-top: max(8px, calc(63px - var(--v-layout-top, 0px)));
+  }
+  /* Vuetify's 344px minimum runs off the left edge of a screen under 360px. */
+  body:has(.devkit-nav-mobile) .v-snackbar.v-snackbar--top .v-snackbar__wrapper {
+    min-width: min(344px, calc(100vw - 16px));
+  }
+}
+</style>
 
 <style scoped>
 .devkit-logo-item :deep(.v-list-item__overlay) {

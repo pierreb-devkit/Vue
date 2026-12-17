@@ -30,6 +30,12 @@ const extrasIntentKey = (packId) => `${EXTRAS_INTENT_STORAGE_PREFIX}${packId}`;
 const generateIntentId = () => crypto.randomUUID();
 
 /**
+ * @desc Bumped by clearUsageMeter(): a usage reply requested before the last clear
+ * belongs to the previous session and is dropped (same pattern as the auth store).
+ */
+let _usageGeneration = 0;
+
+/**
  * @desc Resolve the intentId for an extras checkout attempt.
  *
  * Generates a fresh UUID on first attempt for `packId` and persists it in
@@ -287,6 +293,17 @@ export const useBillingStore = defineStore('billing', {
     },
 
     /**
+     * @desc Forget the usage meter and any request still on its way, so the next user
+     * never sees the previous user's usage and can fetch their own at once.
+     * @returns {void}
+     */
+    clearUsageMeter() {
+      _usageGeneration += 1;
+      this.usageMeterRequests = 0;
+      this.usageMeter = null;
+    },
+
+    /**
      * @desc Fetch current meter usage and quota for the active organization.
      * Uses a per-action in-flight counter so overlapping polling calls cannot
      * race each other to a false-idle state.
@@ -294,16 +311,17 @@ export const useBillingStore = defineStore('billing', {
      */
     async fetchUsageMeter() {
       this.usageMeterRequests += 1;
+      const generation = _usageGeneration;
       try {
         const api = apiBase();
         const res = await axios.get(`${api}/${config.api.endPoints.billing}/usage`);
-        this.usageMeter = res.data.data;
+        if (generation === _usageGeneration) this.usageMeter = res.data.data;
         return this.usageMeter;
       } catch (err) {
         console.error(err);
         throw err;
       } finally {
-        this.usageMeterRequests -= 1;
+        if (generation === _usageGeneration) this.usageMeterRequests -= 1;
       }
     },
 
