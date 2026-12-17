@@ -127,12 +127,15 @@ export default {
   },
   watch: {
     /**
-     * @desc Drop the usage at sign-out, so the next user of this tab is never alerted on
-     * the previous user's meter. Not at sign-in: the new user's first request may be out.
+     * @desc Close the toast and drop the account's billing data at sign-out, so nothing
+     * of it is left for the next user of this tab. Not at sign-in: the new user's first
+     * request may be out.
      * @param {boolean} loggedIn - Signed-in state
      */
     isLoggedIn(loggedIn) {
-      if (!loggedIn) this.billingStore.clearUsageMeter();
+      if (loggedIn) return;
+      this.meterAlert.visible = false;
+      this.billingStore.clearAccount();
     },
     /**
      * @desc On each fresh meter, show the toast of the level reached, once per org, week

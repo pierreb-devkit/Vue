@@ -7,7 +7,7 @@ const { authState, billingState } = await vi.hoisted(async () => {
   const { reactive } = await import('vue');
   return {
     authState: reactive({ isLoggedIn: true, serverConfig: { billing: { meterMode: true } }, user: { currentOrganization: 'org_a' } }),
-    billingState: reactive({ usageMeter: null, extrasBalance: null, fetchUsageMeter: vi.fn(), fetchExtrasBalance: vi.fn(), clearUsageMeter() { this.usageMeter = null; } }),
+    billingState: reactive({ usageMeter: null, extrasBalance: null, fetchUsageMeter: vi.fn(), fetchExtrasBalance: vi.fn(), clearAccount() { this.usageMeter = null; } }),
   };
 });
 vi.mock('../../auth/stores/auth.store', () => ({ useAuthStore: () => authState }));
@@ -142,8 +142,8 @@ describe('billing.meterAlert.component', () => {
     const wrapper = mountAlert();
     await setMeter(250, 100, 0);
     expect(wrapper.vm.meterAlert.visible).toBe(true);
-    wrapper.vm.meterAlert.visible = false;
 
+    // signed out with the toast still open: it must not open again for the next user (#5003)
     authState.isLoggedIn = false;
     authState.user = null;
     await nextTick();
