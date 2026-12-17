@@ -38,7 +38,7 @@
 -->
 <template>
   <div>
-    <v-card-title :class="[alignmentClass, variant === 'default' ? 'pa-0' : '']">
+    <v-card-title :class="['text-wrap', alignmentClass, variant === 'default' ? 'pa-0' : '']">
       <!-- Level 1: Icon + Title (inline) -->
       <div v-if="setup.icon || setup.title" :class="['d-flex align-center ga-2 my-0', titleRowClass]">
         <v-icon v-if="setup.icon" size="x-small" :color="themeColor || 'primary'">{{ setup.icon }}</v-icon>

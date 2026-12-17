@@ -30,6 +30,14 @@ describe('HomeContentComponent', () => {
     vuetify = createVuetify({ components, directives });
   });
 
+  it('lets a long title go to a second line (v-card-title does not wrap by default)', () => {
+    const wrapper = mount(HomeContentComponent, {
+      props: { setup: { ...baseSetup } },
+      global: globalOpts(vuetify),
+    });
+    expect(wrapper.find('.v-card-title').classes()).toContain('text-wrap');
+  });
+
   // --- computedAlignment ---
 
   it('defaults alignment to left', () => {
