@@ -996,6 +996,39 @@ describe('BillingPricingView — effectiveAnnual gates pricing + checkout on the
     expect(item.price.chip).not.toBeNull();
     expect(item.price.chip.color).toBe('success');
     expect(item._activePriceId).toBe('price_annual');
+    expect(item.price.note).toBeNull();
+  });
+
+  it('shows the yearly price per month with a billed line when the tab asks for it, and still sells the yearly price', async () => {
+    pricingState.tabs = [{ id: 'plans', label: 'Plans', annualToggle: true, annualDisplay: 'perMonth', annualChip: '2 months free', plans: [planBothPrices], packs: null }];
+    wrapper = mountPricing();
+    await flushPromises();
+    const monthly = wrapper.vm.resolvedPlanItems.find((i) => i.id === 'pro');
+    expect(monthly.price).toEqual({ amount: '$39', period: '/month', chip: null, note: null });
+
+    wrapper.vm.annual = true;
+    await wrapper.vm.$nextTick();
+    const item = wrapper.vm.resolvedPlanItems.find((i) => i.id === 'pro');
+    expect(item.price).toEqual({
+      amount: '$32.5',
+      period: '/month',
+      chip: { text: '2 months free', color: 'success' },
+      note: 'billed $390 a year',
+    });
+    expect(item._activePriceId).toBe('price_annual');
+  });
+
+  it('lays the plan cards three per row by default and four when the tab sets columns: 4', async () => {
+    pricingState.tabs = [{ id: 'plans', label: 'Plans', annualToggle: true, plans: [planBothPrices], packs: null }];
+    wrapper = mountPricing();
+    await flushPromises();
+    expect(wrapper.vm.planColumns).toEqual({ md: '4' });
+    wrapper.unmount();
+
+    pricingState.tabs = [{ id: 'plans', label: 'Plans', annualToggle: true, columns: 4, plans: [planBothPrices], packs: null }];
+    wrapper = mountPricing();
+    await flushPromises();
+    expect(wrapper.vm.planColumns).toEqual({ lg: '3' });
   });
 });
 

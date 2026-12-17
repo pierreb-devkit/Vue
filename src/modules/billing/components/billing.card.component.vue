@@ -14,7 +14,8 @@
     id        : string
     title     : string                   — large card heading
     subtitle  : string                   — 1-liner below title
-    price     : { amount: string, period: string|null, chip?: { text: string, color?: string } }
+    price     : { amount: string, period: string|null, chip?: { text: string, color?: string }, note?: string|null }
+                  `note` = a small line under the price (e.g. 'billed $200 a year')
                   e.g. { amount: 'FREE', period: null }
                   e.g. { amount: '$39', period: '/month', chip: { text: 'Save 17%', color: 'success' } }
     cta       : {
@@ -85,6 +86,7 @@
       >
         {{ item.price.chip.text }}
       </v-chip>
+      <span v-if="item.price.note" class="text-body-small text-medium-emphasis w-100" data-test="price-note">{{ item.price.note }}</span>
     </div>
 
     <!-- CTA -->

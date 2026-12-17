@@ -39,7 +39,7 @@
 
         <!-- Body — the active tab's filled slot derives what renders here -->
         <v-row v-if="activeTabPlans.length" justify="center" data-test="pricing-plans-grid">
-          <v-col v-for="item in resolvedPlanItems" :key="item.id" cols="12" sm="6" md="4">
+          <v-col v-for="item in resolvedPlanItems" :key="item.id" cols="12" sm="6" v-bind="planColumns">
             <BillingCardComponent
               :item="item"
               @cta-click="onCtaClick"
@@ -239,6 +239,14 @@ export default {
       return this.annual && !!this.activeTabConfig?.annualToggle;
     },
     /**
+     * @desc Desktop grid of the plan cards: three per row, or four when the active tab
+     * sets `columns: 4` (from the `lg` width, so four cards never squeeze on a tablet).
+     * @returns {{ md?: string, lg?: string }}
+     */
+    planColumns() {
+      return this.activeTabConfig?.columns === 4 ? { lg: '3' } : { md: '4' };
+    },
+    /**
      * @desc Display name of the plan the user is downgrading to, for the confirm dialog.
      * @returns {string}
      */
@@ -295,13 +303,16 @@ export default {
         // Both plan shapes (static plan.{monthly,annual}Price or plan.meta.*): see pricingMath.
         let priceAmount;
         let pricePeriod = null;
+        let priceNote = null;
         if (isFree) {
           priceAmount = 'Free';
         } else {
           const displayAmt = planDisplayAmount(plan, this.effectiveAnnual);
           if (displayAmt != null) {
-            priceAmount = this.formatPrice(displayAmt);
-            pricePeriod = this.effectiveAnnual ? '/year' : '/month';
+            const perMonth = this.effectiveAnnual && this.activeTabConfig?.annualDisplay === 'perMonth';
+            priceAmount = this.formatPrice(perMonth ? displayAmt / 12 : displayAmt);
+            pricePeriod = this.effectiveAnnual && !perMonth ? '/year' : '/month';
+            if (perMonth) priceNote = `billed ${this.formatPrice(displayAmt)} a year`;
           } else {
             priceAmount = 'Pricing unavailable';
           }
@@ -341,7 +352,7 @@ export default {
         // Annual savings — rendered as a tonal chip next to the price on annual when discount > 0.
         const annualSavingsPct = planAnnualSavingsPct(plan);
         const priceChip = (this.effectiveAnnual && annualSavingsPct > 0)
-          ? { text: `Save ${annualSavingsPct}%`, color: 'success' }
+          ? { text: this.activeTabConfig?.annualChip || `Save ${annualSavingsPct}%`, color: 'success' }
           : null;
 
         // Grouped feature sections (additive, optional). When a plan declares `sections`,
@@ -358,7 +369,7 @@ export default {
           id: plan.id,
           title: plan.title,
           subtitle: plan.subtitle,
-          price: { amount: priceAmount, period: pricePeriod, chip: priceChip },
+          price: { amount: priceAmount, period: pricePeriod, chip: priceChip, note: priceNote },
           cta: {
             label: ctaLabel,
             variant: ctaVariant,

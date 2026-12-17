@@ -305,6 +305,19 @@ describe('BillingCardComponent — flat fallback (no sections)', () => {
   });
 });
 
+describe('BillingCardComponent — price note', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia());
+  });
+
+  it('shows the line under the price when there is one, and nothing otherwise', () => {
+    const price = { amount: '$16.67', period: '/month', chip: null };
+    const withNote = mountComponent(makeItem({ price: { ...price, note: 'billed $200 a year' } }));
+    expect(withNote.find('[data-test="price-note"]').text()).toBe('billed $200 a year');
+    expect(mountComponent(makeItem({ price })).find('[data-test="price-note"]').exists()).toBe(false);
+  });
+});
+
 describe('BillingCardComponent — inheritance edge cases', () => {
   beforeEach(() => {
     setActivePinia(createPinia());
