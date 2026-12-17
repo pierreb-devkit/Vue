@@ -18,11 +18,15 @@ export function announceUser(user) {
   const id = user?.id || user?._id;
   if (!id || id === pageUserId || typeof BroadcastChannel === 'undefined') return;
   pageUserId = id;
-  if (!channel) {
-    channel = new BroadcastChannel(`${config.cookie.prefix}User`);
-    channel.onmessage = ({ data }) => {
-      if (data !== pageUserId) window.location.reload();
-    };
+  try {
+    if (!channel) {
+      channel = new BroadcastChannel(`${config.cookie.prefix}User`);
+      channel.onmessage = ({ data }) => {
+        if (data !== pageUserId) window.location.reload();
+      };
+    }
+    channel.postMessage(id);
+  } catch {
+    // Channel refused by the browser: the other tabs do not reload, the sign-in must still work.
   }
-  channel.postMessage(id);
 }

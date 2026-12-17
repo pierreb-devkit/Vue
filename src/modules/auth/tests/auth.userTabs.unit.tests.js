@@ -62,4 +62,14 @@ describe('userTabs', () => {
     const tab = await openTab();
     expect(() => tab({ id: 'alice' })).not.toThrow();
   });
+
+  it('never breaks the sign-in when the browser refuses the channel', async () => {
+    vi.stubGlobal('BroadcastChannel', class {
+      constructor() {
+        throw new Error('SecurityError');
+      }
+    });
+    const tab = await openTab();
+    expect(() => tab({ id: 'alice' })).not.toThrow();
+  });
 });
