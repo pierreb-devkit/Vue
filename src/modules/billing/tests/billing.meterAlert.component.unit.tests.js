@@ -89,6 +89,21 @@ describe('billing.meterAlert.component', () => {
     expect(wrapper.vm.meterAlert).toMatchObject({ visible: true, color: 'warning' });
   });
 
+  it('announces the same level again for a new week or another organization', async () => {
+    const wrapper = mountAlert();
+    await setMeter(85, 100, 0, 'W1');
+    wrapper.vm.meterAlert.visible = false;
+    await setMeter(90, 100, 0, 'W2');
+    expect(wrapper.vm.meterAlert.visible).toBe(true);
+
+    wrapper.vm.meterAlert.visible = false;
+    authState.user = { currentOrganization: 'org_b' };
+    await nextTick();
+    expect(wrapper.vm.meterAlert.visible).toBe(false); // still the meter of org_a
+    await setMeter(90, 100, 0, 'W2');
+    expect(wrapper.vm.meterAlert.visible).toBe(true);
+  });
+
   it('stays dormant when meterMode is off or the user is signed out', async () => {
     authState.serverConfig = { billing: { meterMode: false } };
     let wrapper = mountAlert();

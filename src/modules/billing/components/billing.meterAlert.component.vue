@@ -119,12 +119,13 @@ export default {
   },
   watch: {
     /**
-     * @desc Show the toast of the level reached, once per org, week and level. Levels
-     * below it are marked too, so they do not fire afterwards.
+     * @desc On each fresh meter, show the toast of the level reached, once per org, week
+     * and level. Watches the meter, not the level: a new week or another org can start
+     * at the same level. Lower levels are marked too, so they do not fire afterwards.
      * Gated on `meterMode && isLoggedIn` so non-billing apps stay dormant.
-     * @param {'80'|'quota'|'empty'|null} level - Level reached
      */
-    alertLevel(level) {
+    'billingStore.usageMeter'() {
+      const level = this.alertLevel;
       if (!level || !this.meterMode || !this.isLoggedIn) return;
       const prefix = `${this.activeOrgId}:${this.meterWeekKey ?? 'unknown'}`;
       if (this.meterAlertedKeys.has(`${prefix}:${level}`)) return;
