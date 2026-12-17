@@ -14,7 +14,7 @@
   - Overage state: error-colored % + exclamation icon that activates the raw-units tooltip.
 
   STABLE API for T5 (BillingNavComputeGaugeComponent) and T6 (billing.subscriptions.component.vue):
-  - Callers pass used/quota/extras/overage/netRemainingRaw/owed/label/variant.
+  - Callers pass used/quota/extras/overage/netRemainingRaw/owed/progress/unlimited/label/variant.
   - clampedProgress (Number 0-100) is accessible for parent reads.
   - thresholdColor ('success'|'warning'|'error') is accessible for parent reads.
 
@@ -30,6 +30,8 @@
   - overage          (Number, default 0): credits consumed beyond quota (>0 when over)
   - netRemainingRaw  (Number, default 0): unclamped remaining (can be negative when over quota)
   - owed             (Number, default 0): units owed when the balance is below zero
+  - progress         (Number, optional) : percentage to show, from useMeter; worked out from used/quota when absent
+  - unlimited        (Boolean, default false): no limit applies, "Unlimited" replaces the percentage
   - label            (String, optional) : widget label
   - variant          ('bar'|'donut', default 'bar') : visual style
 
@@ -190,6 +192,21 @@ export default {
       default: 0,
     },
     /**
+     * @desc Percentage (0-100) to show. From useMeter's `progress` export, which knows
+     * the extras balance. Worked out from used / quota when absent.
+     */
+    progress: {
+      type: Number,
+      default: null,
+    },
+    /**
+     * @desc True when no limit applies to the user. From useMeter's `unlimited` export.
+     */
+    unlimited: {
+      type: Boolean,
+      default: false,
+    },
+    /**
      * @desc Optional display label shown above the bar/donut.
      */
     label: {
@@ -229,10 +246,11 @@ export default {
      * every branch that reads overage, so a quota <= 0 read can never reach the
      * overage > 0 branch. Positive overage on a quota <= 0 plan is expected: it means
      * usage was funded from a balance outside this quota (e.g. an extras pack).
+     * Also 0 when no limit applies (unlimited).
      * @returns {number}
      */
     effectiveOverage() {
-      return this.quota <= 0 ? 0 : this.overage;
+      return this.unlimited || this.quota <= 0 ? 0 : this.overage;
     },
 
     /**
@@ -240,25 +258,29 @@ export default {
      * @returns {boolean}
      */
     isOver() {
-      return this.owed > 0 || this.effectiveOverage > 0;
+      return !this.unlimited && (this.owed > 0 || this.effectiveOverage > 0);
     },
 
     /**
-     * @desc Primary value: the units owed when the balance is below zero, else the percentage.
+     * @desc Primary value: "Unlimited" without a limit, the units owed when the balance
+     * is below zero, else the percentage.
      * @returns {string}
      */
     usageLabel() {
+      if (this.unlimited) return 'Unlimited';
       return this.owed > 0 ? `${this.owed.toLocaleString()} owed` : `${this.clampedProgress}%`;
     },
 
     /**
      * @desc Usage percentage clamped to [0, 100].
      * When over quota or owing units the bar is pinned to 100% to signal full consumption.
-     * When quota is 0 (undefined quota), returns 0.
+     * Takes `progress` when the caller gives it; unlimited, or a quota of 0, returns 0.
      * @returns {number}
      */
     clampedProgress() {
+      if (this.unlimited) return 0;
       if (this.isOver) return 100;
+      if (this.progress !== null) return this.progress;
       if (this.quota === 0) return 0;
       return Math.max(0, Math.min(100, Math.round((this.used / this.quota) * 100)));
     },
@@ -296,11 +318,12 @@ export default {
      */
     ariaLabel() {
       const base = this.label ? `${this.label}: ` : '';
-      if (this.owed > 0) return `${base}${this.used} used, ${this.usageLabel}`;
+      if (this.unlimited || this.owed > 0) return `${base}${this.used} used, ${this.usageLabel}`;
       if (this.effectiveOverage > 0) {
         return `${base}${this.used} of ${this.quota} used, ${this.effectiveOverage} over quota`;
       }
-      return `${base}${this.used} of ${this.quota} used (${this.clampedProgress}%)`;
+      const total = this.quota > 0 ? ` of ${this.quota}` : '';
+      return `${base}${this.used}${total} used (${this.clampedProgress}%)`;
     },
   },
 

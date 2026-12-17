@@ -37,7 +37,7 @@
           <!-- Standard: color-coded progress ring (mount fade/scale-in; pulses near exhaustion) -->
           <div v-else class="nav-gauge-ring-enter me-8">
             <v-progress-circular
-              :model-value="owed > 0 ? 100 : pctUsed"
+              :model-value="pctUsed"
               :color="iconColor"
               :class="{ 'nav-gauge-ring-alert': isLow }"
               size="24"
@@ -79,8 +79,8 @@ export default {
 
   /**
    * @desc Wires billingStore + authStore + useMeter's `progress` (quota-only while a
-   * quota exists; without one, the share of the pack spent, 100 once extras are spent
-   * or owed — see #4883), exposed
+   * quota exists; without one, the share of the pack spent; 100 once nothing is left
+   * to spend), exposed
    * directly as `pctUsed` (matches the server's threshold-alert formula exactly —
    * see the computed docblock removed from here, kept as this comment). Deliberately
    * NOT based on totalQuota (quota + extras): mixing an extras-inclusive denominator
@@ -100,8 +100,8 @@ export default {
   setup() {
     const billingStore = useBillingStore();
     const authStore = useAuthStore();
-    const { progress: pctUsed, owed } = useMeter({ pollIntervalMs: 0, refreshOnFocus: false });
-    return { billingStore, authStore, pctUsed, owed };
+    const { progress: pctUsed, owed, unlimited: isAdmin } = useMeter({ pollIntervalMs: 0, refreshOnFocus: false });
+    return { billingStore, authStore, pctUsed, owed, isAdmin };
   },
 
   data() {
@@ -125,15 +125,6 @@ export default {
     show() {
       if (!this.authStore.isLoggedIn) return false;
       return this.authStore.serverConfig?.billing?.meterMode === true;
-    },
-
-    /**
-     * @desc True when the authenticated user has the 'admin' role.
-     * Admins have unlimited quota — show ∞ rainbow state instead of a progress ring.
-     * @returns {boolean}
-     */
-    isAdmin() {
-      return this.authStore.user?.roles?.includes('admin') === true;
     },
 
     usageMeter() {
@@ -168,11 +159,10 @@ export default {
 
     /**
      * @desc Vuetify color token based on usage threshold (80% warning, 100% error).
-     * A balance below zero is always error, whatever share of the quota is used.
      * @returns {string}
      */
     iconColor() {
-      if (this.owed > 0 || this.pctUsed >= 100) return 'error';
+      if (this.pctUsed >= 100) return 'error';
       if (this.pctUsed >= 80) return 'warning';
       return 'success';
     },

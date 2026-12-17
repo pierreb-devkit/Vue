@@ -124,7 +124,7 @@ describe('BillingNavComputeGaugeComponent', () => {
     expect(wrapper.vm.pctUsed).toBe(50);
   });
 
-  it('returns pctUsed=0 when meterQuota=0 (division-by-zero guard)', () => {
+  it('shows a full red ring when nothing is left to spend, even with nothing used this week (#4997)', () => {
     const authStore = useAuthStore();
     const billingStore = useBillingStore();
     authStore.cookieExpire = Date.now() + 86400000;
@@ -132,7 +132,8 @@ describe('BillingNavComputeGaugeComponent', () => {
     billingStore.usageMeter = { meterUsed: 0, meterQuota: 0, extrasRemaining: 0, weekResetAt: null };
 
     wrapper = mountComponent();
-    expect(wrapper.vm.pctUsed).toBe(0);
+    expect(wrapper.vm.pctUsed).toBe(100);
+    expect(wrapper.vm.iconColor).toBe('error');
   });
 
   it('clamps pctUsed to 100 when meterUsed exceeds meterQuota', () => {

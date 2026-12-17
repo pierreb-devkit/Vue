@@ -3,6 +3,7 @@
  */
 import { computed, onMounted, onUnmounted, ref } from 'vue';
 import { useBillingStore } from '../stores/billing.store';
+import { useAuthStore } from '../../auth/stores/auth.store';
 
 let pollTimer = null;
 let consumerCount = 0;
@@ -48,6 +49,7 @@ function fetchMissingMeterData(billingStore) {
  *   breakdownPercent: import('vue').ComputedRef<Object>,
  *   totalRemaining: import('vue').ComputedRef<number>,
  *   owed: import('vue').ComputedRef<number>,
+ *   unlimited: import('vue').ComputedRef<boolean>,
  *   netRemainingRaw: import('vue').ComputedRef<number>,
  *   overage: import('vue').ComputedRef<number>,
  *   meterError: import('vue').Ref<Error|null>,
@@ -57,10 +59,14 @@ function fetchMissingMeterData(billingStore) {
  */
 export function useMeter({ pollIntervalMs = 30000, refreshOnFocus = true } = {}) {
   const billingStore = useBillingStore();
+  const authStore = useAuthStore();
   consumerCount += 1;
 
   /** @type {import('vue').Ref<Error|null>} Last error from a background refresh or initial fetch. Shared across all consumers. */
   const meterError = sharedMeterError; // all consumers share one ref
+
+  /** @type {import('vue').ComputedRef<boolean>} True once the usage meter is loaded: no alarm before that */
+  const loaded = computed(() => Number.isFinite(billingStore.usageMeter?.meterQuota));
 
   /** @type {import('vue').ComputedRef<number>} Meter credits consumed this week */
   const used = computed(() => billingStore.usageMeter?.meterUsed ?? 0);
@@ -84,15 +90,18 @@ export function useMeter({ pollIntervalMs = 30000, refreshOnFocus = true } = {})
    * Percentage of the balance consumed, clamped to [0, 100].
    * The server debits extras as usage happens (all usage without a quota, the
    * overflow past it otherwise), so `extras` already excludes what was used.
+   * - meter not loaded → 0.
+   * - nothing left to spend (totalRemaining <= 0) → 100: the server refuses the work.
    * - quota > 0 → used / quota, quota-only on purpose so it matches the server's
    *   quota-threshold alerts (extras never dilute the figure).
-   * - quota === 0, extras <= 0 → 100 once something is used or still owed, else 0.
-   * - quota === 0, extras > 0 → used / (used + extras), the share of the pack spent.
+   * - quota === 0 → used / (used + extras), the share of the pack spent.
+   * Never rounded up to 100: 100 means fully spent.
    */
   const progress = computed(() => {
-    const clamp = (ratio) => Math.max(0, Math.min(100, Math.round(ratio * 100)));
+    if (!loaded.value) return 0;
+    if (totalRemaining.value <= 0) return 100;
+    const clamp = (ratio) => Math.max(0, Math.min(ratio < 1 ? 99 : 100, Math.round(ratio * 100)));
     if (quota.value > 0) return clamp(used.value / quota.value);
-    if (extras.value <= 0) return used.value > 0 || extras.value < 0 ? 100 : 0;
     return clamp(used.value / (used.value + extras.value));
   });
 
@@ -122,11 +131,18 @@ export function useMeter({ pollIntervalMs = 30000, refreshOnFocus = true } = {})
 
   /**
    * @type {import('vue').ComputedRef<number>}
-   * Units owed: how far the balance is below zero, 0 otherwise.
+   * Units owed: how far the balance is below zero, 0 otherwise. 0 until the meter is
+   * loaded: the extras balance can arrive first, and the quota may cover the debt.
    * Not derived from netRemainingRaw: the server already debits usage past the quota
    * from extras, so that figure counts the same overflow twice.
    */
-  const owed = computed(() => Math.max(0, -totalRemaining.value));
+  const owed = computed(() => (loaded.value ? Math.max(0, -totalRemaining.value) : 0));
+
+  /**
+   * @type {import('vue').ComputedRef<boolean>}
+   * True for a global admin: the server never refuses their work, whatever the balance.
+   */
+  const unlimited = computed(() => authStore.user?.roles?.includes('admin') === true);
 
   /**
    * @type {import('vue').ComputedRef<number>}
@@ -221,6 +237,7 @@ export function useMeter({ pollIntervalMs = 30000, refreshOnFocus = true } = {})
     breakdownPercent,
     totalRemaining,
     owed,
+    unlimited,
     netRemainingRaw,
     overage,
     meterError,
