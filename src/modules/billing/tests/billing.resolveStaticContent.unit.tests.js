@@ -228,6 +228,22 @@ describe('normalizeTabs — content slots', () => {
     expect(result[1].annualToggle).toBe(true);
   });
 
+  it('keeps the display options of a tab, and defaults them when absent or unknown', async () => {
+    const { normalizeTabs } = await load();
+    const [plain, set, odd] = normalizeTabs(
+      [
+        { id: 'a', label: 'A', plans: [], packs: null },
+        { id: 'b', label: 'B', columns: 4, annualDisplay: 'perMonth', annualChip: '2 months free', plans: [], packs: null },
+        { id: 'c', label: 'C', columns: 7, annualDisplay: 'weekly', annualChip: 3, plans: [], packs: null },
+      ],
+      devkitDefaults.tabs,
+    );
+    const defaults = { columns: 3, annualDisplay: 'perYear', annualChip: null };
+    expect(plain).toMatchObject(defaults);
+    expect(set).toMatchObject({ columns: 4, annualDisplay: 'perMonth', annualChip: '2 months free' });
+    expect(odd).toMatchObject(defaults);
+  });
+
   it('preserves config order and never throws on unusable entries', async () => {
     const { normalizeTabs } = await load();
     let result;
