@@ -88,6 +88,14 @@ export default {
       return this.authStore.serverConfig?.billing?.meterMode === true;
     },
     /**
+     * @desc The usage meter once the config and the user are loaded too, else null. On a
+     * page reload the meter can land first, and an admin would look like any user.
+     * @returns {Object|null}
+     */
+    readyMeter() {
+      return this.meterMode && this.isLoggedIn && this.authStore.user ? this.billingStore.usageMeter : null;
+    },
+    /**
      * @desc Usage level to announce, null when there is nothing to say: no limit
      * (global admin), meter not loaded, or under 80 %. The 80 % toast is about the
      * weekly quota, so a plan without one goes straight to `empty`.
@@ -124,9 +132,9 @@ export default {
      * at the same level. Lower levels are marked too, so they do not fire afterwards.
      * Gated on `meterMode && isLoggedIn` so non-billing apps stay dormant.
      */
-    'billingStore.usageMeter'() {
+    readyMeter(meter) {
       const level = this.alertLevel;
-      if (!level || !this.meterMode || !this.isLoggedIn) return;
+      if (!meter || !level) return;
       const prefix = `${this.activeOrgId}:${this.meterWeekKey ?? 'unknown'}`;
       if (this.meterAlertedKeys.has(`${prefix}:${level}`)) return;
       LEVELS.slice(0, LEVELS.indexOf(level) + 1).forEach((l) => this.meterAlertedKeys.add(`${prefix}:${l}`));

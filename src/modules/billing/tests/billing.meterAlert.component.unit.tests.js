@@ -118,6 +118,36 @@ describe('billing.meterAlert.component', () => {
     expect(wrapper.vm.meterAlert.visible).toBe(false);
   });
 
+  it('waits for the user when the meter lands first on a page reload', async () => {
+    authState.user = null;
+    let wrapper = mountAlert();
+    await setMeter(250, 100, 0);
+    expect(wrapper.vm.meterAlert.visible).toBe(false);
+    authState.user = { currentOrganization: 'org_a', roles: ['user', 'admin'] };
+    await nextTick();
+    expect(wrapper.vm.meterAlert.visible).toBe(false);
+
+    authState.user = null;
+    wrapper = mountAlert();
+    await setMeter(250, 100, 0);
+    authState.user = { currentOrganization: 'org_a', roles: ['user'] };
+    await nextTick();
+    expect(wrapper.vm.meterAlert).toMatchObject({ visible: true, color: 'error' });
+    wrapper.vm.meterAlert.visible = false;
+    await setMeter(250, 100, 0);
+    expect(wrapper.vm.meterAlert.visible).toBe(false);
+  });
+
+  it('waits for the config when the meter lands first', async () => {
+    authState.serverConfig = null;
+    const wrapper = mountAlert();
+    await setMeter(250, 100, 0);
+    expect(wrapper.vm.meterAlert.visible).toBe(false);
+    authState.serverConfig = { billing: { meterMode: true } };
+    await nextTick();
+    expect(wrapper.vm.meterAlert.visible).toBe(true);
+  });
+
   it('never fetches: it is mounted on every page, signed in or not', async () => {
     mountAlert();
     await nextTick();
