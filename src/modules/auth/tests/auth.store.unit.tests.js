@@ -57,7 +57,18 @@ vi.mock('../../../lib/helpers/referral', () => ({
   clearRef: (...args) => mockClearRef(...args),
 }));
 
+// Mock the other-tabs helper
+const mockAnnounceUser = vi.fn();
+vi.mock('../lib/userTabs', () => ({ announceUser: (...args) => mockAnnounceUser(...args) }));
+
 describe('Auth Store', () => {
+  it.each(['token', 'refreshAbilities'])('tells the other tabs which user this page loaded (%s)', async (action) => {
+    mockAnnounceUser.mockClear();
+    axios.get.mockResolvedValue({ data: { user: { id: 'u1' }, tokenExpiresIn: 1 } });
+    await useAuthStore()[action]();
+    expect(mockAnnounceUser).toHaveBeenCalledWith({ id: 'u1' });
+  });
+
   beforeEach(() => {
     setActivePinia(createPinia());
     localStorage.clear();

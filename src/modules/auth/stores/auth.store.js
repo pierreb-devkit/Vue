@@ -11,6 +11,7 @@ import { capture, identify, reset as analyticsReset } from '../../../lib/helpers
 import { getAttribution } from '../../../lib/helpers/attribution';
 import { getRef, clearRef } from '../../../lib/helpers/referral';
 import { clearPostAuthRedirect } from '../lib/postAuthRedirect';
+import { announceUser } from '../lib/userTabs';
 import { sanitizeApiError } from '../../../lib/helpers/apiError';
 
 /**
@@ -158,6 +159,7 @@ export const useAuthStore = defineStore('auth', {
       if (user) {
         this.auth = true;
         this.user = user;
+        announceUser(user);
       }
     },
 
@@ -416,6 +418,7 @@ export const useAuthStore = defineStore('auth', {
           // landed meanwhile (it already identified) does not identify again.
           const restoring = !this.user;
           this.user = res.data.user;
+          announceUser(res.data.user);
           if (restoring) identifyUser(res.data.user);
         }
         this.pendingRequests = res.data.pendingRequests || [];
