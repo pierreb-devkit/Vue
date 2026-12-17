@@ -141,6 +141,21 @@ describe('Auth Store', () => {
     expect(authStore.serverConfig).toBe(null);
   });
 
+  it('asks for a full page load once a signed-in user is signed out, not when no user was loaded', async () => {
+    const store = useAuthStore();
+    axios.post.mockResolvedValue({ data: {} });
+
+    await store.signout(true);
+    expect(store.reloadOnNextNavigation).toBe(false);
+
+    for (const silent of [false, true]) {
+      store.reloadOnNextNavigation = false;
+      store.user = { id: '1' };
+      await store.signout(silent);
+      expect(store.reloadOnNextNavigation).toBe(true);
+    }
+  });
+
   describe('signout backend call', () => {
     it('should call backend signout endpoint with the correct URL (explicit logout — no __silent)', async () => {
       // Explicit user logout: signout() with no arg must NOT set __silent so the
