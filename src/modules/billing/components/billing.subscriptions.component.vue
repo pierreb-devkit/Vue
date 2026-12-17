@@ -221,6 +221,7 @@
                 :extras="meterExtras"
                 :overage="meterOverage"
                 :net-remaining-raw="meterNetRemainingRaw"
+                :owed="meterOwed"
                 label=""
               />
             </v-card>
@@ -250,10 +251,10 @@
               <p class="text-title-medium font-weight-medium mb-0">Extra units</p>
               <v-chip
                 variant="tonal"
-                color="primary"
+                :color="meterOwed > 0 ? 'error' : 'primary'"
                 size="small"
               >
-                {{ meterExtras === 0 ? 'no units remaining' : meterExtras === 1 ? `${meterExtras} unit remaining` : `${meterExtras} units remaining` }}
+                {{ meterOwed > 0 ? `${meterOwed.toLocaleString()} owed` : meterExtras === 0 ? 'no units remaining' : meterExtras === 1 ? `${meterExtras} unit remaining` : `${meterExtras} units remaining` }}
               </v-chip>
             </div>
             <!-- CTA: /pricing#units — single source of truth for pack pricing (feedback #7) -->
@@ -356,6 +357,7 @@ export default {
       breakdown: meterBreakdown,
       overage: meterOverage,
       netRemainingRaw: meterNetRemainingRaw,
+      owed: meterOwed,
     } = meter;
 
     const meterMode = computed(() => authStore.serverConfig?.billing?.meterMode === true);
@@ -386,6 +388,7 @@ export default {
       meterBreakdown,
       meterOverage,
       meterNetRemainingRaw,
+      meterOwed,
       // Polling state (refs — auto-unwrapped on the instance)
       checkoutProcessing: polling.checkoutProcessing,
       checkoutTimeout: polling.checkoutTimeout,

@@ -51,6 +51,26 @@ describe('BillingMeterProgressComponent', () => {
     expect(wrapper.vm.clampedProgress).toBe(33);
   });
 
+  // ── Owed (balance below zero, #4995) ─────────────────────────────────────
+
+  it('shows a full red bar and the units owed, even without a quota', () => {
+    const wrapper = mountComponent({ used: 700, quota: 0, extras: -200, overage: 700, owed: 200, label: 'Compute' });
+    expect(wrapper.vm.clampedProgress).toBe(100);
+    expect(wrapper.vm.thresholdColor).toBe('error');
+    expect(wrapper.text()).not.toContain('%');
+    const summary = wrapper.find('.billing-meter-progress__summary');
+    expect(summary.text()).toBe('200 owed');
+    expect(summary.find('.text-error').exists()).toBe(true);
+    expect(wrapper.attributes('aria-label')).toBe('Compute: 700 used, 200 owed');
+  });
+
+  it('shows a full red bar when a debt is larger than the quota left', () => {
+    const wrapper = mountComponent({ used: 500, quota: 1000, extras: -600, owed: 100 });
+    expect(wrapper.vm.clampedProgress).toBe(100);
+    expect(wrapper.vm.thresholdColor).toBe('error');
+    expect(wrapper.text()).toContain('100 owed');
+  });
+
   // ── Color thresholds ─────────────────────────────────────────────────────
 
   it('returns success color when progress is below 70%', () => {

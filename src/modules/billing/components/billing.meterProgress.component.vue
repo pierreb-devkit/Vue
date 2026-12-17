@@ -9,10 +9,12 @@
   - Raw compute units (used / quota) are surfaced ONLY via tooltip on hover/focus,
     and ONLY when overage > 0 (overflow state). In normal state there is no tooltip.
   - Extras badge (+N compute) renders inline in summary when extras > 0 and not in overage.
+  - Owed state (balance below zero): full error-colored bar, "N owed" instead of the %
+    in the label and summary rows.
   - Overage state: error-colored % + exclamation icon that activates the raw-units tooltip.
 
   STABLE API for T5 (BillingNavComputeGaugeComponent) and T6 (billing.subscriptions.component.vue):
-  - Props are unchanged; callers continue passing used/quota/extras/overage/netRemainingRaw/label/variant.
+  - Callers pass used/quota/extras/overage/netRemainingRaw/owed/label/variant.
   - clampedProgress (Number 0-100) is accessible for parent reads.
   - thresholdColor ('success'|'warning'|'error') is accessible for parent reads.
 
@@ -27,6 +29,7 @@
   - extras           (Number, default 0): extras-pack credits remaining
   - overage          (Number, default 0): credits consumed beyond quota (>0 when over)
   - netRemainingRaw  (Number, default 0): unclamped remaining (can be negative when over quota)
+  - owed             (Number, default 0): units owed when the balance is below zero
   - label            (String, optional) : widget label
   - variant          ('bar'|'donut', default 'bar') : visual style
 
@@ -52,8 +55,8 @@
       <span>{{ label }}</span>
       <span
         class="font-weight-medium"
-        :class="effectiveOverage > 0 ? 'text-error' : ''"
-      >{{ clampedProgress }}%</span>
+        :class="isOver ? 'text-error' : ''"
+      >{{ usageLabel }}</span>
     </div>
 
     <!-- Bar variant -->
@@ -81,17 +84,17 @@
       </div>
     </template>
 
-    <!-- Summary text: % is primary, compute units in tooltip on overflow only -->
+    <!-- Summary text: % (or the units owed) is primary, compute units in tooltip on overflow only -->
     <div
       class="billing-meter-progress__summary text-body-small text-medium-emphasis mt-1 d-flex align-center ga-1"
-      :aria-live="effectiveOverage > 0 ? 'assertive' : 'polite'"
+      :aria-live="isOver ? 'assertive' : 'polite'"
     >
-      <!-- Primary value: always percentage -->
+      <!-- Primary value: percentage, or the units owed below zero -->
       <span
         class="font-weight-medium"
-        :class="effectiveOverage > 0 ? 'text-error' : ''"
+        :class="isOver ? 'text-error' : ''"
       >
-        {{ clampedProgress }}%
+        {{ usageLabel }}
       </span>
 
       <!-- Compute detail tooltip — shown only when in overage (overflow state) -->
@@ -179,6 +182,14 @@ export default {
       default: 0,
     },
     /**
+     * @desc Units owed when the balance is below zero, 0 otherwise.
+     * From useMeter's `owed` export.
+     */
+    owed: {
+      type: Number,
+      default: 0,
+    },
+    /**
      * @desc Optional display label shown above the bar/donut.
      */
     label: {
@@ -225,25 +236,41 @@ export default {
     },
 
     /**
+     * @desc True when the meter is past its limit: over quota, or a balance below zero.
+     * @returns {boolean}
+     */
+    isOver() {
+      return this.owed > 0 || this.effectiveOverage > 0;
+    },
+
+    /**
+     * @desc Primary value: the units owed when the balance is below zero, else the percentage.
+     * @returns {string}
+     */
+    usageLabel() {
+      return this.owed > 0 ? `${this.owed.toLocaleString()} owed` : `${this.clampedProgress}%`;
+    },
+
+    /**
      * @desc Usage percentage clamped to [0, 100].
-     * When overage > 0 the bar is pinned to 100% to signal full consumption.
+     * When over quota or owing units the bar is pinned to 100% to signal full consumption.
      * When quota is 0 (undefined quota), returns 0.
      * @returns {number}
      */
     clampedProgress() {
-      if (this.effectiveOverage > 0) return 100;
+      if (this.isOver) return 100;
       if (this.quota === 0) return 0;
       return Math.max(0, Math.min(100, Math.round((this.used / this.quota) * 100)));
     },
 
     /**
      * @desc Vuetify color token based on usage threshold.
-     * Overage (used beyond quota) is the most severe state — always error.
-     * green <70%, warning 70-90%, error >=90% or overage > 0.
+     * Overage (used beyond quota) and a balance below zero are the most severe states — always error.
+     * green <70%, warning 70-90%, error >=90%, overage > 0 or owed > 0.
      * @returns {string}
      */
     thresholdColor() {
-      if (this.effectiveOverage > 0) return 'error';
+      if (this.isOver) return 'error';
       if (this.clampedProgress >= 90) return 'error';
       if (this.clampedProgress >= 70) return 'warning';
       return 'success';
@@ -269,6 +296,7 @@ export default {
      */
     ariaLabel() {
       const base = this.label ? `${this.label}: ` : '';
+      if (this.owed > 0) return `${base}${this.used} used, ${this.usageLabel}`;
       if (this.effectiveOverage > 0) {
         return `${base}${this.used} of ${this.quota} used, ${this.effectiveOverage} over quota`;
       }
