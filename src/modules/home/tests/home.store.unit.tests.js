@@ -299,6 +299,8 @@ describe('Home Store', () => {
       expect(axios.get).toHaveBeenCalledTimes(2);
       expect(axios.get.mock.calls.map(([url]) => url).some((u) => u.endsWith('/tasks/stats'))).toBe(true);
       expect(axios.get.mock.calls.map(([url]) => url).some((u) => u.endsWith('/account/stats'))).toBe(true);
+      // silent: a visitor's 401 must not show « Signin failed »
+      expect(axios.get.mock.calls.every(([, options]) => options?.__silent === true)).toBe(true);
       expect(homeStore.statistics.map((i) => i.value)).toEqual([150, 1000, '50m']);
     });
 

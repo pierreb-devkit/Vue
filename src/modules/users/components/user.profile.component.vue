@@ -107,7 +107,8 @@ export default {
   watch: {
     user: {
       handler(u) {
-        if (u) this.syncForm(u);
+        // an expired session gives an empty user: keep what is being typed
+        if (u && Object.keys(u).length > 0) this.syncForm(u);
       },
       immediate: true,
     },

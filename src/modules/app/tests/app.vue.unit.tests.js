@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { mount } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import { nextTick } from 'vue';
@@ -478,5 +478,58 @@ describe('bare link rule', () => {
       expect(a.matches(selector)).toBe(!cls);
     }
     wrapper.unmount();
+  });
+});
+
+describe('App.vue — message across the page load after a sign-out', () => {
+  let wrapper;
+  const mountApp = () => {
+    const config = { ...makeConfig(), header: { display: false }, footer: { links: [], variant: 'default' } };
+    wrapper = mount(App, {
+      global: {
+        mocks: { config, $route: { path: '/', matched: [] } },
+        stubs: { RouterView: true, 'v-app': true, 'v-snackbar': true, 'v-main': true },
+      },
+    });
+    return wrapper;
+  };
+
+  beforeEach(() => {
+    setActivePinia(createPinia());
+    sessionStorage.clear();
+  });
+
+  afterEach(() => {
+    wrapper?.unmount();
+    delete authState.reloadOnNextNavigation;
+    sessionStorage.clear();
+  });
+
+  it('shows the message again after the reload, once', () => {
+    authState.reloadOnNextNavigation = true;
+    Object.assign(mountApp().vm.snackbar, { text: 'Sign-out refused', color: 'error', status: true });
+    window.dispatchEvent(new Event('pagehide'));
+    wrapper.unmount();
+
+    authState.reloadOnNextNavigation = false;
+    expect(mountApp().vm.snackbar).toMatchObject({ text: 'Sign-out refused', color: 'error', status: true });
+    wrapper.unmount();
+    expect(mountApp().vm.snackbar.status).toBe(false);
+  });
+
+  it('keeps nothing on a normal page load, or when the message is already closed', () => {
+    Object.assign(mountApp().vm.snackbar, { text: 'Saved', status: true });
+    window.dispatchEvent(new Event('pagehide'));
+    expect(sessionStorage).toHaveLength(0);
+
+    authState.reloadOnNextNavigation = true;
+    wrapper.vm.snackbar.status = false;
+    window.dispatchEvent(new Event('pagehide'));
+    expect(sessionStorage).toHaveLength(0);
+  });
+
+  it('ignores an unreadable value', () => {
+    sessionStorage.setItem('snackbarAfterSignout', '{');
+    expect(mountApp().vm.snackbar.status).toBe(false);
   });
 });

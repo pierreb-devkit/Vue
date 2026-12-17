@@ -105,7 +105,8 @@ export const useHomeStore = defineStore('home', {
           return;
         }
         try {
-          const res = await axios.get(`${api}/${endPoint}/stats`);
+          // `__silent`: a visitor gets a 401 here, which must not read « Signin failed »
+          const res = await axios.get(`${api}/${endPoint}/stats`, { __silent: true });
           item.value = res.data.data;
         } catch (err) {
           log.error(err);
