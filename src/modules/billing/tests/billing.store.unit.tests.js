@@ -303,6 +303,22 @@ describe('Billing Store', () => {
       expect(store.loading).toBe(false);
     });
 
+    it('clearUsageMeter drops a reply requested before it, and keeps the next one (#5001)', async () => {
+      const store = useBillingStore();
+      let replyLate;
+      axios.get.mockReturnValueOnce(new Promise((resolve) => { replyLate = resolve; }));
+      const late = store.fetchUsageMeter(); // previous user
+      store.clearUsageMeter();
+      axios.get.mockResolvedValueOnce({ data: { data: { meterUsed: 10 } } });
+      await store.fetchUsageMeter(); // next user
+      replyLate({ data: { data: { meterUsed: 250 } } });
+      await late;
+      expect(store.usageMeter).toEqual({ meterUsed: 10 });
+      expect(store.usageMeterRequests).toBe(0);
+      store.clearUsageMeter();
+      expect(store.usageMeter).toBeNull();
+    });
+
     it('should set usageMeterRequests > 0 during fetch, 0 after', async () => {
       const store = useBillingStore();
       let flagDuringFetch = false;

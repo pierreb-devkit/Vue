@@ -7,7 +7,7 @@ const { authState, billingState } = await vi.hoisted(async () => {
   const { reactive } = await import('vue');
   return {
     authState: reactive({ isLoggedIn: true, serverConfig: { billing: { meterMode: true } }, user: { currentOrganization: 'org_a' } }),
-    billingState: reactive({ usageMeter: null, extrasBalance: null, fetchUsageMeter: vi.fn(), fetchExtrasBalance: vi.fn() }),
+    billingState: reactive({ usageMeter: null, extrasBalance: null, fetchUsageMeter: vi.fn(), fetchExtrasBalance: vi.fn(), clearUsageMeter() { this.usageMeter = null; } }),
   };
 });
 vi.mock('../../auth/stores/auth.store', () => ({ useAuthStore: () => authState }));
