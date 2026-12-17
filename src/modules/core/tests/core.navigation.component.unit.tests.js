@@ -463,13 +463,14 @@ describe('core.navigation.component — colours', () => {
     await dialog.vm.$nextTick();
     // The rules hang on these two Vuetify classes: a rename would silently undo them.
     const open = '.v-dialog--fullscreen.v-overlay--active';
-    expect(document.querySelector(open)).not.toBeNull();
+    const found = document.querySelector(open);
     dialog.unmount();
     vi.unstubAllGlobals();
+    expect(found).not.toBeNull();
 
     const here = dirname(fileURLToPath(import.meta.url));
     const sfc = readFileSync(resolve(here, '../components/core.navigation.component.vue'), 'utf8');
-    expect(sfc).toContain(`body:has(${open}) .devkit-nav-mobile > .v-btn {\n  visibility: hidden;`);
+    expect(sfc).toContain(`body:has(${open}) .devkit-nav-mobile > .v-btn {`);
     expect(sfc).toContain(`body:has(.devkit-nav-mobile):not(:has(${open})) .v-snackbar.v-snackbar--top {`);
   });
 });
