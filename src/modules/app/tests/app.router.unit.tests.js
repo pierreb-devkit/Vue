@@ -112,6 +112,7 @@ describe('app.router', () => {
     mockAuthStore.isLoggedIn = false;
     mockAuthStore.serverConfig = null;
     mockAuthStore.user = null;
+    mockAuthStore.reloadOnNextNavigation = false;
     mockAuthStore.refreshAbilities.mockReset().mockResolvedValue();
     mockAuthStore.fetchServerConfig.mockReset().mockResolvedValue(null);
     mockAbility.rules = [];
@@ -126,6 +127,56 @@ describe('app.router', () => {
 
     const module = await setupRouterModule();
     getRouter = module.default;
+  });
+
+  describe('after a user was signed out in this tab', () => {
+    const originalLocation = window.location;
+    let reload;
+
+    beforeEach(() => {
+      reload = vi.fn();
+      Object.defineProperty(window, 'location', {
+        configurable: true,
+        value: { ...originalLocation, href: originalLocation.href, reload },
+      });
+    });
+
+    afterEach(() => {
+      Object.defineProperty(window, 'location', { configurable: true, value: originalLocation });
+      vi.restoreAllMocks();
+    });
+
+    it('turns the next navigation into a full page load of the target', async () => {
+      const replaceState = vi.spyOn(window.history, 'replaceState');
+      const router = getRouter();
+      mockAuthStore.reloadOnNextNavigation = true;
+
+      router.push('/signin?redirect=/tasks#top');
+
+      await vi.waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
+      expect(replaceState).toHaveBeenLastCalledWith(null, '', '/signin?redirect=/tasks#top');
+      expect(router.currentRoute.value.path).not.toBe('/signin');
+    });
+
+    it('also does it when the guard itself finds the session expired', async () => {
+      mockAuthStore.isLoggedIn = true;
+      mockAuthStore.serverConfig = {};
+      mockAuthStore.refreshAbilities.mockImplementation(async () => {
+        mockAuthStore.reloadOnNextNavigation = true;
+        throw new Error('401');
+      });
+
+      getRouter().push('/pricing');
+
+      await vi.waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
+    });
+
+    it('navigates in place when nobody was signed out', async () => {
+      const router = getRouter();
+      await router.push('/signin');
+      expect(router.currentRoute.value.path).toBe('/signin');
+      expect(reload).not.toHaveBeenCalled();
+    });
   });
 
   it('creates a router instance', () => {
