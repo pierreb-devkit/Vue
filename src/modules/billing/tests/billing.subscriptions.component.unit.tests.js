@@ -1438,6 +1438,19 @@ describe('BillingSubscriptionsComponent — extras.balance pluralization (V6 P2)
     // 0 units — zero form: "no units remaining"
     expect(wrapper.text()).toContain('no units remaining');
   });
+
+  it('renders the units owed in red, with a full meter, when the balance is below zero (#4995)', async () => {
+    store.usageMeter = { meterUsed: 700, meterQuota: 0, extrasRemaining: -200 };
+    wrapper = mountSubscriptions({ serverConfig: { billing: { meterMode: true } } });
+    await flushPromises();
+    const chip = wrapper.find('.billing-subscriptions__extras-card .v-chip');
+    expect(chip.text()).toBe('200 owed');
+    expect(chip.classes()).toContain('text-error');
+    const meterProgress = wrapper.findComponent({ name: 'BillingMeterProgressComponent' });
+    expect(meterProgress.props('owed')).toBe(200);
+    expect(meterProgress.vm.clampedProgress).toBe(100);
+    expect(wrapper.text()).not.toContain('units remaining');
+  });
 });
 
 // ─── Suite 12: V6 P1 — sessionStorage SecurityError in privacy mode ──────────
