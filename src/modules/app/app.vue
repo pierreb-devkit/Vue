@@ -226,10 +226,11 @@ export default {
      * @desc Keep the message on screen across the page load that follows a sign-out
      * (`reloadOnNextNavigation`, see app.router.js): the user must see « Signed out »,
      * and above all an error when the server refused it.
+     * @param {PageTransitionEvent} event - `persisted`: the page is frozen for a « back », not reloaded.
      * @returns {void}
      */
-    keepSnackbar() {
-      if (!this.authStore.reloadOnNextNavigation || !this.snackbar.status) return;
+    keepSnackbar(event) {
+      if (event.persisted || !this.authStore.reloadOnNextNavigation || !this.snackbar.status) return;
       const { text, color } = this.snackbar;
       try {
         sessionStorage.setItem(SNACKBAR_KEY, JSON.stringify({ text, color }));

@@ -517,12 +517,15 @@ describe('App.vue — message across the page load after a sign-out', () => {
     expect(mountApp().vm.snackbar.status).toBe(false);
   });
 
-  it('keeps nothing on a normal page load, or when the message is already closed', () => {
+  it('keeps nothing on a normal page load, a page frozen for « back », or a closed message', () => {
     Object.assign(mountApp().vm.snackbar, { text: 'Saved', status: true });
     window.dispatchEvent(new Event('pagehide'));
     expect(sessionStorage).toHaveLength(0);
 
     authState.reloadOnNextNavigation = true;
+    window.dispatchEvent(Object.assign(new Event('pagehide'), { persisted: true }));
+    expect(sessionStorage).toHaveLength(0);
+
     wrapper.vm.snackbar.status = false;
     window.dispatchEvent(new Event('pagehide'));
     expect(sessionStorage).toHaveLength(0);
