@@ -310,10 +310,6 @@ export default {
   body:has(.devkit-nav-mobile) .v-snackbar.v-snackbar--top {
     margin-top: max(8px, calc(63px - var(--v-layout-top, 0px)));
   }
-  /* Vuetify's 344px minimum runs off the left edge of a screen under 360px. */
-  body:has(.devkit-nav-mobile) .v-snackbar.v-snackbar--top .v-snackbar__wrapper {
-    min-width: min(344px, calc(100vw - 16px));
-  }
 }
 </style>
 

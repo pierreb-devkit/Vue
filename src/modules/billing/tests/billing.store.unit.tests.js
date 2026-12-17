@@ -303,12 +303,45 @@ describe('Billing Store', () => {
       expect(store.loading).toBe(false);
     });
 
-    it('clearUsageMeter drops a reply requested before it, and keeps the next one (#5001)', async () => {
+    it('clearAccount forgets the whole account, replies on their way included (#5003)', async () => {
+      const store = useBillingStore();
+      const initial = JSON.parse(JSON.stringify(store.$state));
+      store.plans = [{ id: 'pro' }];
+      store.subscription = { plan: 'pro' };
+      store.quota = { used: 1 };
+      store.usageMeter = { meterUsed: 1 };
+      store.extrasBalance = { balance: -200 };
+      store.extrasLedger = { entries: [{ id: 'e1' }], total: 1, page: 2, limit: 20 };
+
+      const replies = [];
+      axios.get.mockImplementation(() => new Promise((resolve) => { replies.push(resolve); }));
+      const pending = [store.fetchSubscription(), store.fetchUsage(), store.fetchUsageMeter(), store.fetchExtrasBalance(), store.fetchExtrasLedger()];
+      store.clearAccount();
+      replies.forEach((resolve) => resolve({ data: { data: { stale: true } } }));
+      await Promise.all(pending);
+
+      expect(store.$state).toEqual({ ...initial, plans: [{ id: 'pro' }] });
+    });
+
+    it('clearAccount ignores a late subscription error of the previous user', async () => {
+      const store = useBillingStore();
+      const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
+      let fail;
+      axios.get.mockReturnValueOnce(new Promise((_, reject) => { fail = reject; }));
+      const pending = store.fetchSubscription();
+      store.clearAccount();
+      fail(new Error('late'));
+      await expect(pending).rejects.toThrow('late');
+      expect(store.subscriptionError).toBeNull();
+      spy.mockRestore();
+    });
+
+    it('clearAccount drops a reply requested before it, and keeps the next one (#5001)', async () => {
       const store = useBillingStore();
       let replyLate;
       axios.get.mockReturnValueOnce(new Promise((resolve) => { replyLate = resolve; }));
       const late = store.fetchUsageMeter(); // previous user
-      store.clearUsageMeter();
+      store.clearAccount();
       expect(store.usageMeterRequests).toBe(0); // else the next user's gauge skips its own fetch
       axios.get.mockResolvedValueOnce({ data: { data: { meterUsed: 10 } } });
       await store.fetchUsageMeter(); // next user
@@ -316,7 +349,7 @@ describe('Billing Store', () => {
       await late;
       expect(store.usageMeter).toEqual({ meterUsed: 10 });
       expect(store.usageMeterRequests).toBe(0);
-      store.clearUsageMeter();
+      store.clearAccount();
       expect(store.usageMeter).toBeNull();
     });
 
