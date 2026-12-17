@@ -409,13 +409,13 @@ describe('BillingNavComputeGaugeComponent', () => {
     expect(wrapper.vm.usedDisplay).toBe((1234).toLocaleString());
   });
 
-  it('totalDisplay formats totalQuota (meterQuota + extrasRemaining) as localized string', () => {
+  it('totalDisplay is used + left to spend, as localized string', () => {
     const authStore = useAuthStore();
     const billingStore = useBillingStore();
     authStore.cookieExpire = Date.now() + 86400000;
     authStore.serverConfig = { billing: { meterMode: true } };
     billingStore.usageMeter = { meterUsed: 1000, meterQuota: 4000, extrasRemaining: 500, weekResetAt: null };
-    // totalQuota = 4000 + 500 = 4500 (meterUsed excluded)
+    // 1000 used + (3000 quota left + 500 extras) = 4500
 
     wrapper = mountComponent();
     expect(wrapper.vm.totalDisplay).toBe((4500).toLocaleString());
@@ -660,9 +660,21 @@ describe('BillingNavComputeGaugeComponent', () => {
       expect(wrapper.vm.equivalenceChips).toEqual([{ kind: 'easy', count: 50, label: 'ok' }]);
     });
 
+    it.each([
+      ['past the quota with extras left', { meterUsed: 3000, meterQuota: 2000, extrasRemaining: 10000 }, 13000, 50],
+      ['one-shot grant partly spent', { meterUsed: 400, meterQuota: 0, extrasRemaining: 600 }, 1000, 3],
+      ['debt covered by the quota', { meterUsed: 100, meterQuota: 1000, extrasRemaining: -200 }, 800, 3],
+      ['nothing left', { meterUsed: 700, meterQuota: 0, extrasRemaining: 0 }, 700, 0],
+    ])('counts usage only once: %s (#4999)', (_, usageMeter, total, easy) => {
+      setupWithEquivalences([{ kind: 'easy', unitCost: 200, label: 'easy ops' }], { ...usageMeter, weekResetAt: null });
+      wrapper = mountComponent();
+      expect(wrapper.vm.totalDisplay).toBe(total.toLocaleString());
+      expect(wrapper.vm.equivalenceChips[0].count).toBe(easy);
+    });
+
     it('handles a one-shot grant (quota=0 + extras) from the remaining grant, no per-period branch', () => {
       // free/one-shot plan: meterQuota 0, grant lives in extrasRemaining.
-      // totalRemaining = max(0, (0 + 500) - 100) = 400 → floor(400 / 200) = 2
+      // extras already exclude the 100 used: 500 left → floor(500 / 200) = 2
       setupWithEquivalences(
         [{ kind: 'easy', unitCost: 200, label: 'easy ops' }],
         { meterUsed: 100, meterQuota: 0, extrasRemaining: 500, weekResetAt: null },
