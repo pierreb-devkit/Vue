@@ -293,12 +293,13 @@ export const useBillingStore = defineStore('billing', {
     },
 
     /**
-     * @desc Forget the usage meter, including any reply still on its way. Called when
-     * the session changes, so a user never sees the previous user's usage.
+     * @desc Forget the usage meter and any request still on its way, so the next user
+     * never sees the previous user's usage and can fetch their own at once.
      * @returns {void}
      */
     clearUsageMeter() {
       _usageGeneration += 1;
+      this.usageMeterRequests = 0;
       this.usageMeter = null;
     },
 
@@ -320,7 +321,7 @@ export const useBillingStore = defineStore('billing', {
         console.error(err);
         throw err;
       } finally {
-        this.usageMeterRequests -= 1;
+        if (generation === _usageGeneration) this.usageMeterRequests -= 1;
       }
     },
 

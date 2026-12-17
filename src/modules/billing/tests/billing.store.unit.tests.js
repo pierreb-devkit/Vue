@@ -309,6 +309,7 @@ describe('Billing Store', () => {
       axios.get.mockReturnValueOnce(new Promise((resolve) => { replyLate = resolve; }));
       const late = store.fetchUsageMeter(); // previous user
       store.clearUsageMeter();
+      expect(store.usageMeterRequests).toBe(0); // else the next user's gauge skips its own fetch
       axios.get.mockResolvedValueOnce({ data: { data: { meterUsed: 10 } } });
       await store.fetchUsageMeter(); // next user
       replyLate({ data: { data: { meterUsed: 250 } } });
