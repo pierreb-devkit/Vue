@@ -305,11 +305,17 @@ export default {
 /* The mobile menu button sits above everything at the top left (7px + 48px high). On a
    narrow screen a top snackbar spans the full width, so it starts below the button, less
    the header height it already clears. Not scoped: snackbars live outside this component.
-   749px: widest screen where a snackbar (672px max) can still reach the button. */
+   749px: widest screen where a snackbar (672px max) can still reach the button.
+   Not while a full-screen dialog is open: the button is hidden then (rule below). */
 @media (max-width: 749px) {
-  body:has(.devkit-nav-mobile) .v-snackbar.v-snackbar--top {
+  body:has(.devkit-nav-mobile):not(:has(.v-dialog--fullscreen.v-overlay--active)) .v-snackbar.v-snackbar--top {
     margin-top: max(8px, calc(63px - var(--v-layout-top, 0px)));
   }
+}
+
+/* A full-screen dialog has its title where the menu button is. */
+body:has(.v-dialog--fullscreen.v-overlay--active) .devkit-nav-mobile > .v-btn {
+  visibility: hidden;
 }
 </style>
 
