@@ -215,6 +215,17 @@ const getRouter = () => {
       logger.error('Router guard: failed to load server config or abilities, proceeding anyway', err);
     }
 
+    // A user was signed out in this tab: load the page for real, so every store and
+    // every request still in flight goes away before someone else signs in. Not done at
+    // sign-out itself: an expired session must not wipe what the user was typing.
+    // replaceState + reload, because assign() to a URL that differs only by its hash
+    // does not load the page. The promise never settles: the page is going away.
+    if (authStore.reloadOnNextNavigation) {
+      window.history.replaceState(null, '', router.resolve(to.fullPath).href);
+      window.location.reload();
+      return new Promise(() => {});
+    }
+
     // Redirect authenticated users away from auth pages (signin, signup, etc.)
     const authPages = ['/signin', '/signup', '/forgot', '/reset', '/token'];
     if (authStore.isLoggedIn && authPages.some((p) => to.path === p || to.path.startsWith(`${p}/`))) {

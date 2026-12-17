@@ -124,7 +124,7 @@ describe('BillingNavComputeGaugeComponent', () => {
     expect(wrapper.vm.pctUsed).toBe(50);
   });
 
-  it('returns pctUsed=0 when meterQuota=0 (division-by-zero guard)', () => {
+  it('shows a full red ring when nothing is left to spend, even with nothing used this week (#4997)', () => {
     const authStore = useAuthStore();
     const billingStore = useBillingStore();
     authStore.cookieExpire = Date.now() + 86400000;
@@ -132,7 +132,8 @@ describe('BillingNavComputeGaugeComponent', () => {
     billingStore.usageMeter = { meterUsed: 0, meterQuota: 0, extrasRemaining: 0, weekResetAt: null };
 
     wrapper = mountComponent();
-    expect(wrapper.vm.pctUsed).toBe(0);
+    expect(wrapper.vm.pctUsed).toBe(100);
+    expect(wrapper.vm.iconColor).toBe('error');
   });
 
   it('clamps pctUsed to 100 when meterUsed exceeds meterQuota', () => {
@@ -170,8 +171,39 @@ describe('BillingNavComputeGaugeComponent', () => {
     wrapper = mountComponent();
     expect(wrapper.vm.pctUsed).toBe(100);
     expect(wrapper.vm.iconColor).toBe('error');
+    expect(wrapper.text()).toContain('200 owed');
+    expect(wrapper.text()).not.toContain('of quota');
+    expect(wrapper.find('.v-list-item-title').classes()).toContain('text-error');
+    expect(wrapper.find('[aria-label="Compute usage: 200 owed"]').exists()).toBe(true);
+  });
+
+  it('shows the debt, not the quota share, when a debt is larger than the quota left (#4870)', () => {
+    const authStore = useAuthStore();
+    const billingStore = useBillingStore();
+    authStore.cookieExpire = Date.now() + 86400000;
+    authStore.serverConfig = { billing: { meterMode: true } };
+    billingStore.usageMeter = { meterUsed: 500, meterQuota: 1000, extrasRemaining: -600, weekResetAt: null };
+
+    wrapper = mountComponent();
+    expect(wrapper.text()).toContain('100 owed');
+    expect(wrapper.vm.iconColor).toBe('error');
+    expect(wrapper.findComponent({ name: 'VProgressCircular' }).props('modelValue')).toBe(100);
+  });
+
+  it.each([
+    ['exactly zero', { meterUsed: 1000, meterQuota: 1000, extrasRemaining: 0 }],
+    ['past the quota with extras left', { meterUsed: 1200, meterQuota: 1000, extrasRemaining: 50 }],
+  ])('keeps the quota label when the balance is %s (#4870)', (_, meter) => {
+    const authStore = useAuthStore();
+    const billingStore = useBillingStore();
+    authStore.cookieExpire = Date.now() + 86400000;
+    authStore.serverConfig = { billing: { meterMode: true } };
+    billingStore.usageMeter = { ...meter, weekResetAt: null };
+
+    wrapper = mountComponent();
     expect(wrapper.text()).toContain('100% of quota');
-    expect(wrapper.find('[aria-label="Compute usage: 100% of quota"]').exists()).toBe(true);
+    expect(wrapper.text()).not.toContain('owed');
+    expect(wrapper.find('.v-list-item-title').classes()).not.toContain('text-error');
   });
 
   it('measures usage against extras when meterQuota=0 and balance remains (#4883)', () => {
@@ -377,13 +409,13 @@ describe('BillingNavComputeGaugeComponent', () => {
     expect(wrapper.vm.usedDisplay).toBe((1234).toLocaleString());
   });
 
-  it('totalDisplay formats totalQuota (meterQuota + extrasRemaining) as localized string', () => {
+  it('totalDisplay is used + left to spend, as localized string', () => {
     const authStore = useAuthStore();
     const billingStore = useBillingStore();
     authStore.cookieExpire = Date.now() + 86400000;
     authStore.serverConfig = { billing: { meterMode: true } };
     billingStore.usageMeter = { meterUsed: 1000, meterQuota: 4000, extrasRemaining: 500, weekResetAt: null };
-    // totalQuota = 4000 + 500 = 4500 (meterUsed excluded)
+    // 1000 used + (3000 quota left + 500 extras) = 4500
 
     wrapper = mountComponent();
     expect(wrapper.vm.totalDisplay).toBe((4500).toLocaleString());
@@ -628,9 +660,21 @@ describe('BillingNavComputeGaugeComponent', () => {
       expect(wrapper.vm.equivalenceChips).toEqual([{ kind: 'easy', count: 50, label: 'ok' }]);
     });
 
+    it.each([
+      ['past the quota with extras left', { meterUsed: 3000, meterQuota: 2000, extrasRemaining: 10000 }, 13000, 50],
+      ['one-shot grant partly spent', { meterUsed: 400, meterQuota: 0, extrasRemaining: 600 }, 1000, 3],
+      ['debt covered by the quota', { meterUsed: 100, meterQuota: 1000, extrasRemaining: -200 }, 800, 3],
+      ['nothing left', { meterUsed: 700, meterQuota: 0, extrasRemaining: 0 }, 700, 0],
+    ])('counts usage only once: %s (#4999)', (_, usageMeter, total, easy) => {
+      setupWithEquivalences([{ kind: 'easy', unitCost: 200, label: 'easy ops' }], { ...usageMeter, weekResetAt: null });
+      wrapper = mountComponent();
+      expect(wrapper.vm.totalDisplay).toBe(total.toLocaleString());
+      expect(wrapper.vm.equivalenceChips[0].count).toBe(easy);
+    });
+
     it('handles a one-shot grant (quota=0 + extras) from the remaining grant, no per-period branch', () => {
       // free/one-shot plan: meterQuota 0, grant lives in extrasRemaining.
-      // totalRemaining = max(0, (0 + 500) - 100) = 400 → floor(400 / 200) = 2
+      // extras already exclude the 100 used: 500 left → floor(500 / 200) = 2
       setupWithEquivalences(
         [{ kind: 'easy', unitCost: 200, label: 'easy ops' }],
         { meterUsed: 100, meterQuota: 0, extrasRemaining: 500, weekResetAt: null },

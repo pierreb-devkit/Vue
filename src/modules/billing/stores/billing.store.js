@@ -30,6 +30,12 @@ const extrasIntentKey = (packId) => `${EXTRAS_INTENT_STORAGE_PREFIX}${packId}`;
 const generateIntentId = () => crypto.randomUUID();
 
 /**
+ * @desc Bumped by clearAccount(): a reply requested before the last clear belongs to
+ * the previous session and is dropped (same pattern as the auth store).
+ */
+let _accountGeneration = 0;
+
+/**
  * @desc Resolve the intentId for an extras checkout attempt.
  *
  * Generates a fresh UUID on first attempt for `packId` and persists it in
@@ -197,14 +203,17 @@ export const useBillingStore = defineStore('billing', {
      */
     async fetchSubscription() {
       this.loading = true;
+      const generation = _accountGeneration;
       try {
         const api = apiBase();
         const res = await axios.get(`${api}/${config.api.endPoints.billing}/subscription`);
-        this.subscription = res.data.data;
-        this.subscriptionError = null;
+        if (generation === _accountGeneration) {
+          this.subscription = res.data.data;
+          this.subscriptionError = null;
+        }
         return this.subscription;
       } catch (err) {
-        this.subscriptionError = err.message || 'Failed to load subscription';
+        if (generation === _accountGeneration) this.subscriptionError = err.message || 'Failed to load subscription';
         console.error(err);
         throw err;
       } finally {
@@ -218,10 +227,11 @@ export const useBillingStore = defineStore('billing', {
      */
     async fetchUsage() {
       this.loading = true;
+      const generation = _accountGeneration;
       try {
         const api = apiBase();
         const res = await axios.get(`${api}/${config.api.endPoints.billing}/usage`);
-        this.quota = res.data.data;
+        if (generation === _accountGeneration) this.quota = res.data.data;
         return this.quota;
       } catch (err) {
         console.error(err);
@@ -287,6 +297,24 @@ export const useBillingStore = defineStore('billing', {
     },
 
     /**
+     * @desc Forget everything about the signed-in account and any request still on its
+     * way, so the next user never sees the previous user's figures and can fetch their
+     * own at once. Public data (plans) stays.
+     * @returns {void}
+     */
+    clearAccount() {
+      _accountGeneration += 1;
+      this.subscription = null;
+      this.subscriptionError = null;
+      this.quota = null;
+      this.usageMeterRequests = 0;
+      this.usageMeter = null;
+      this.extrasBalanceRequests = 0;
+      this.extrasBalance = null;
+      this.extrasLedger = { entries: [], total: 0, page: 1, limit: 20 };
+    },
+
+    /**
      * @desc Fetch current meter usage and quota for the active organization.
      * Uses a per-action in-flight counter so overlapping polling calls cannot
      * race each other to a false-idle state.
@@ -294,16 +322,17 @@ export const useBillingStore = defineStore('billing', {
      */
     async fetchUsageMeter() {
       this.usageMeterRequests += 1;
+      const generation = _accountGeneration;
       try {
         const api = apiBase();
         const res = await axios.get(`${api}/${config.api.endPoints.billing}/usage`);
-        this.usageMeter = res.data.data;
+        if (generation === _accountGeneration) this.usageMeter = res.data.data;
         return this.usageMeter;
       } catch (err) {
         console.error(err);
         throw err;
       } finally {
-        this.usageMeterRequests -= 1;
+        if (generation === _accountGeneration) this.usageMeterRequests -= 1;
       }
     },
 
@@ -315,16 +344,17 @@ export const useBillingStore = defineStore('billing', {
      */
     async fetchExtrasBalance() {
       this.extrasBalanceRequests += 1;
+      const generation = _accountGeneration;
       try {
         const api = apiBase();
         const res = await axios.get(`${api}/${config.api.endPoints.billing}/extras/balance`);
-        this.extrasBalance = res.data.data;
+        if (generation === _accountGeneration) this.extrasBalance = res.data.data;
         return this.extrasBalance;
       } catch (err) {
         console.error(err);
         throw err;
       } finally {
-        this.extrasBalanceRequests -= 1;
+        if (generation === _accountGeneration) this.extrasBalanceRequests -= 1;
       }
     },
 
@@ -337,12 +367,13 @@ export const useBillingStore = defineStore('billing', {
      * @returns {Promise<Object>} Resolved extrasLedger object { entries, total, page, limit }
      */
     async fetchExtrasLedger({ page = 1, limit = 20 } = {}) {
+      const generation = _accountGeneration;
       try {
         const api = apiBase();
         const res = await axios.get(`${api}/${config.api.endPoints.billing}/extras/ledger`, {
           params: { page, limit },
         });
-        this.extrasLedger = res.data.data;
+        if (generation === _accountGeneration) this.extrasLedger = res.data.data;
         return this.extrasLedger;
       } catch (err) {
         console.error(err);

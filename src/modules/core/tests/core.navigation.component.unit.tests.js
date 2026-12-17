@@ -420,6 +420,14 @@ describe('core.navigation.component — colours', () => {
     });
   });
 
+  it('keeps top snackbars in place on desktop, where there is no menu button (#5001)', () => {
+    const vuetify = createVuetify({ components, directives, display: { mobileBreakpoint: 'xs' } });
+    const wrapper = mount(CoreNavigation, {
+      global: { plugins: [vuetify], mocks: { config: makeConfig() }, stubs: { 'router-link': true, 'v-navigation-drawer': true } },
+    });
+    expect(wrapper.classes()).not.toContain('devkit-nav-mobile');
+  });
+
   it('pins the mobile menu button with the position-fixed utility', async () => {
     coreStoreState.nav = [];
     coreStoreState.navBottom = [];
@@ -440,5 +448,29 @@ describe('core.navigation.component — colours', () => {
     expect(button.classes()).toContain('position-fixed');
     // jsdom drops color-mix() from inline styles, so only the placement is asserted here.
     expect(button.attributes('style')).toContain('top: 7px');
+    // Hook of the rule that keeps top snackbars clear of this button (#5001).
+    expect(wrapper.classes()).toContain('devkit-nav-mobile');
+  });
+
+  it('hides the menu button and the snackbar offset behind an open full-screen dialog (#5005)', async () => {
+    vi.stubGlobal('visualViewport', new EventTarget()); // absent from jsdom, read by VOverlay
+    const vuetify = createVuetify({ components, directives });
+    const dialog = mount(components.VDialog, {
+      props: { modelValue: true, fullscreen: true },
+      global: { plugins: [vuetify] },
+      attachTo: document.body,
+    });
+    await dialog.vm.$nextTick();
+    // The rules hang on these two Vuetify classes: a rename would silently undo them.
+    const open = '.v-dialog--fullscreen.v-overlay--active';
+    const found = document.querySelector(open);
+    dialog.unmount();
+    vi.unstubAllGlobals();
+    expect(found).not.toBeNull();
+
+    const here = dirname(fileURLToPath(import.meta.url));
+    const sfc = readFileSync(resolve(here, '../components/core.navigation.component.vue'), 'utf8');
+    expect(sfc).toContain(`body:has(${open}) .devkit-nav-mobile > .v-btn {`);
+    expect(sfc).toContain(`body:has(.devkit-nav-mobile):not(:has(${open})) .v-snackbar.v-snackbar--top {`);
   });
 });

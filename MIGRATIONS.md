@@ -4,6 +4,18 @@ Breaking changes and upgrade notes for downstream projects.
 
 ---
 
+## release and commit tools need Node 26.13.1 or later (2026-12-17)
+
+`semantic-release` 26, `@semantic-release/changelog` 8, `@semantic-release/git` 12 and `commitizen` 6 declare Node 26.13 or later (26.13.1 for commitizen). `.nvmrc` stays `26`: run `nvm install 26` to get a recent one. A downstream project bumps `semantic-release` first or in the same commit as the two plugins: they need the core package it installs. Configuration and release output are the same; the changelog now writes « references » instead of « closes » for an issue a commit only mentions.
+
+---
+
+## billing: whole prices without cents, and display options per pricing tab (2026-12-17, #4990)
+
+Prices on the plan cards and in the extras dialog drop the cents when they are whole (`$20`, not `$20.00`); `$16.67` keeps them. A downstream test that reads `$20.00` there must be updated. Three optional keys on a `staticContent.tabs[]` entry, off by default: `columns: 4` (four plan cards per row on desktop), `annualDisplay: 'perMonth'` (the yearly price divided by 12, with « billed $X a year » under it) and `annualChip` (text instead of « Save N% »).
+
+---
+
 ## organizations: members are added by email (2026-12-12, #4965)
 
 The store action `addMember(organizationId, userId, role)` is now `addMember(organizationId, { email, id }, role)`: it posts the email, plus the id while the lookup returns one, so it works with the members API before and after it reads the email. `searchUserByEmail` returns `{ id, email }`; the add dialog no longer shows a name. The members table shows the email in the name column for a person who has not accepted yet. A downstream caller or test of `addMember` passes the lookup match instead of its id. Ship this before the matching API change.

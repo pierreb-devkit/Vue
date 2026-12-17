@@ -65,7 +65,9 @@ billing: {
 Sidenav compute-usage indicator (meter mode). A color-coded ring + `X% used`
 label; the hover tooltip shows `used / total compute · resets <day>`. The ring
 fades/scales in on mount and pulses near exhaustion (≥ 80%) — both motions
-respect `prefers-reduced-motion`.
+respect `prefers-reduced-motion`. When nothing is left to spend, the ring is full
+and red; below zero the label reads `N owed` in red. A global admin has no limit and
+sees `∞`. The billing page follows the same values, all from `useMeter`.
 
 When the server config defines `billing.equivalences`, the tooltip also surfaces
 a human-readable remaining-capacity estimate via `<BillingEquivalencesChipsComponent>`.
