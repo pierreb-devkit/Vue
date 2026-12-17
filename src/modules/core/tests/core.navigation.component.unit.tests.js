@@ -451,4 +451,25 @@ describe('core.navigation.component — colours', () => {
     // Hook of the rule that keeps top snackbars clear of this button (#5001).
     expect(wrapper.classes()).toContain('devkit-nav-mobile');
   });
+
+  it('hides the menu button and the snackbar offset behind an open full-screen dialog (#5005)', async () => {
+    vi.stubGlobal('visualViewport', new EventTarget()); // absent from jsdom, read by VOverlay
+    const vuetify = createVuetify({ components, directives });
+    const dialog = mount(components.VDialog, {
+      props: { modelValue: true, fullscreen: true },
+      global: { plugins: [vuetify] },
+      attachTo: document.body,
+    });
+    await dialog.vm.$nextTick();
+    // The rules hang on these two Vuetify classes: a rename would silently undo them.
+    const open = '.v-dialog--fullscreen.v-overlay--active';
+    expect(document.querySelector(open)).not.toBeNull();
+    dialog.unmount();
+    vi.unstubAllGlobals();
+
+    const here = dirname(fileURLToPath(import.meta.url));
+    const sfc = readFileSync(resolve(here, '../components/core.navigation.component.vue'), 'utf8');
+    expect(sfc).toContain(`body:has(${open}) .devkit-nav-mobile > .v-btn {\n  visibility: hidden;`);
+    expect(sfc).toContain(`body:has(.devkit-nav-mobile):not(:has(${open})) .v-snackbar.v-snackbar--top {`);
+  });
 });
