@@ -148,9 +148,12 @@ describe('Auth Store', () => {
     await store.signout(true);
     expect(store.reloadOnNextNavigation).toBe(false);
 
-    store.user = { id: '1' };
-    await store.signout();
-    expect(store.reloadOnNextNavigation).toBe(true);
+    for (const silent of [false, true]) {
+      store.reloadOnNextNavigation = false;
+      store.user = { id: '1' };
+      await store.signout(silent);
+      expect(store.reloadOnNextNavigation).toBe(true);
+    }
   });
 
   describe('signout backend call', () => {

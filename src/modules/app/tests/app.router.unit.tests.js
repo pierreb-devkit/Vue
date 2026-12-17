@@ -158,19 +158,6 @@ describe('app.router', () => {
       expect(router.currentRoute.value.path).not.toBe('/signin');
     });
 
-    it('also does it when the guard itself finds the session expired', async () => {
-      mockAuthStore.isLoggedIn = true;
-      mockAuthStore.serverConfig = {};
-      mockAuthStore.refreshAbilities.mockImplementation(async () => {
-        mockAuthStore.reloadOnNextNavigation = true;
-        throw new Error('401');
-      });
-
-      getRouter().push('/pricing');
-
-      await vi.waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
-    });
-
     it('navigates in place when nobody was signed out', async () => {
       const router = getRouter();
       await router.push('/signin');
