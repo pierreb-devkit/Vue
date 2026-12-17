@@ -170,8 +170,39 @@ describe('BillingNavComputeGaugeComponent', () => {
     wrapper = mountComponent();
     expect(wrapper.vm.pctUsed).toBe(100);
     expect(wrapper.vm.iconColor).toBe('error');
+    expect(wrapper.text()).toContain('200 owed');
+    expect(wrapper.text()).not.toContain('of quota');
+    expect(wrapper.find('.v-list-item-title').classes()).toContain('text-error');
+    expect(wrapper.find('[aria-label="Compute usage: 200 owed"]').exists()).toBe(true);
+  });
+
+  it('shows the debt, not the quota share, when a debt is larger than the quota left (#4870)', () => {
+    const authStore = useAuthStore();
+    const billingStore = useBillingStore();
+    authStore.cookieExpire = Date.now() + 86400000;
+    authStore.serverConfig = { billing: { meterMode: true } };
+    billingStore.usageMeter = { meterUsed: 500, meterQuota: 1000, extrasRemaining: -600, weekResetAt: null };
+
+    wrapper = mountComponent();
+    expect(wrapper.text()).toContain('100 owed');
+    expect(wrapper.vm.iconColor).toBe('error');
+    expect(wrapper.findComponent({ name: 'VProgressCircular' }).props('modelValue')).toBe(100);
+  });
+
+  it.each([
+    ['exactly zero', { meterUsed: 1000, meterQuota: 1000, extrasRemaining: 0 }],
+    ['past the quota with extras left', { meterUsed: 1200, meterQuota: 1000, extrasRemaining: 50 }],
+  ])('keeps the quota label when the balance is %s (#4870)', (_, meter) => {
+    const authStore = useAuthStore();
+    const billingStore = useBillingStore();
+    authStore.cookieExpire = Date.now() + 86400000;
+    authStore.serverConfig = { billing: { meterMode: true } };
+    billingStore.usageMeter = { ...meter, weekResetAt: null };
+
+    wrapper = mountComponent();
     expect(wrapper.text()).toContain('100% of quota');
-    expect(wrapper.find('[aria-label="Compute usage: 100% of quota"]').exists()).toBe(true);
+    expect(wrapper.text()).not.toContain('owed');
+    expect(wrapper.find('.v-list-item-title').classes()).not.toContain('text-error');
   });
 
   it('measures usage against extras when meterQuota=0 and balance remains (#4883)', () => {

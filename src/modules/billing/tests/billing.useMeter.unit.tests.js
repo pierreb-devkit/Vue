@@ -236,6 +236,20 @@ describe('useMeter composable', () => {
     expect(result.totalRemaining.value).toBe(1500);
   });
 
+  // ── owed ──────────────────────────────────────────────────────────────────
+
+  it.each([
+    ['extras overdrawn without a quota', { meterUsed: 1200, meterQuota: 0, extrasRemaining: -200 }, 200],
+    ['a debt larger than the quota left', { meterUsed: 500, meterQuota: 1000, extrasRemaining: -600 }, 100],
+    ['a debt the quota left still covers', { meterUsed: 0, meterQuota: 1000, extrasRemaining: -600 }, 0],
+    ['usage past the quota paid by extras, with extras left', { meterUsed: 1200, meterQuota: 1000, extrasRemaining: 50 }, 0],
+    ['a balance of exactly zero', { meterUsed: 1000, meterQuota: 1000, extrasRemaining: 0 }, 0],
+  ])('owed with %s', (_, meter, expected) => {
+    store.usageMeter = meter;
+    const { result } = mountMeter({ pollIntervalMs: 0 });
+    expect(result.owed.value).toBe(expected);
+  });
+
   // ── netRemainingRaw ───────────────────────────────────────────────────────
 
   it('netRemainingRaw is quota - used + extras (positive case)', () => {
