@@ -62,6 +62,12 @@ describe('billing.meterAlert.component', () => {
     }
   });
 
+  it('opens in the bottom corner, away from the top-corner app message (#5016)', async () => {
+    const wrapper = mountAlert();
+    await setMeter(85, 100, 0);
+    expect(wrapper.findComponent({ name: 'VSnackbar' }).attributes('location')).toBe('bottom right');
+  });
+
   it('never alerts a global admin', async () => {
     authState.user = { currentOrganization: 'org_a', roles: ['user', 'admin'] };
     const wrapper = mountAlert();

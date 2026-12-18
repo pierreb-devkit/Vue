@@ -1,10 +1,11 @@
 <template>
   <!-- Usage toasts (80 %, quota reached, nothing left) — emitted once per meter week cycle.
-       Gated by `isLoggedIn && meterMode` so non-billing apps stay dormant. -->
+       Gated by `isLoggedIn && meterMode` so non-billing apps stay dormant.
+       Bottom corner: the app message owns the top one, so both stay readable when open at once. -->
   <v-snackbar
     v-if="isLoggedIn && meterMode"
     v-model="meterAlert.visible"
-    location="top right"
+    location="bottom right"
     :timeout="6000"
     :color="meterAlert.color"
   >
