@@ -1,12 +1,14 @@
 <template>
   <!-- Usage toasts (80 %, quota reached, nothing left) — emitted once per meter week cycle.
        Gated by `isLoggedIn && meterMode` so non-billing apps stay dormant.
-       Bottom corner: the app message owns the top one, so both stay readable when open at once. -->
+       Bottom corner by default: the app message owns the top one, so both stay readable when open at once.
+       Place and lift come from `config.billing.meterAlert` (see `location` / `bottomOffset` below). -->
   <v-snackbar
     v-if="isLoggedIn && meterMode"
     v-model="meterAlert.visible"
     class="billing-meter-alert"
-    location="bottom right"
+    :location="location"
+    :style="{ '--billing-meter-alert-offset': `${bottomOffset}px` }"
     :timeout="6000"
     :color="meterAlert.color"
   >
@@ -77,6 +79,24 @@ export default {
     };
   },
   computed: {
+    /**
+     * @desc Where the toast opens, from `config.billing.meterAlert.location` (a Vuetify
+     * snackbar location). Default: the bottom corner the app message does not use.
+     * @returns {string}
+     */
+    location() {
+      return this.config?.billing?.meterAlert?.location ?? 'bottom right';
+    },
+    /**
+     * @desc Pixels between the toast and the screen bottom, from
+     * `config.billing.meterAlert.bottomOffset`, so an app can lift it above its own bottom
+     * controls. Anything but a finite number >= 0 falls back to 0.
+     * @returns {number}
+     */
+    bottomOffset() {
+      const offset = this.config?.billing?.meterAlert?.bottomOffset;
+      return Number.isFinite(offset) && offset >= 0 ? offset : 0;
+    },
     isLoggedIn() {
       return this.authStore.isLoggedIn;
     },
@@ -159,8 +179,9 @@ export default {
 
 <style>
 /* Vuetify pads a snackbar by the space bottom app bars reserve. The only one here is the
-   footer, which scrolls with the page, so that space would lift the toast mid-screen. */
+   footer, which scrolls with the page, so that space would lift the toast mid-screen.
+   The app's own offset (`config.billing.meterAlert.bottomOffset`) replaces it. */
 .billing-meter-alert.v-snackbar {
-  padding-bottom: 0;
+  padding-bottom: var(--billing-meter-alert-offset, 0px);
 }
 </style>
