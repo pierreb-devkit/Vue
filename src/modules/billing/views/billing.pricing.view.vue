@@ -113,7 +113,7 @@
           <span class="text-title-medium font-weight-medium">Subscription already active</span>
         </div>
         <p class="text-body-medium text-medium-emphasis mb-6">You already have an active subscription. Manage it via the Customer Portal.</p>
-        <div class="d-flex ga-3 justify-end">
+        <div class="d-flex flex-wrap ga-3 justify-end">
           <v-btn variant="outlined" class="text-none text-body-medium" @click="alreadyActiveDialog = false">Close</v-btn>
           <v-btn v-if="alreadyActivePortalUrl" color="primary" variant="flat" class="text-none text-body-medium" :href="alreadyActivePortalUrl" target="_blank" rel="noopener noreferrer">Open Customer Portal</v-btn>
         </div>
