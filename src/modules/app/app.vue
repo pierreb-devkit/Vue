@@ -50,6 +50,9 @@ import authPendingRequestBanner from '../auth/components/pendingRequestBanner.co
 import { useShellExtras } from '../../lib/composables/useShellExtras';
 import appErrorBoundary from './components/app.errorBoundary.component.vue';
 
+/** sessionStorage key of the message kept across the page load after a sign-out. */
+const SNACKBAR_KEY = 'snackbarAfterSignout';
+
 /**
  * Component definition.
  */
@@ -148,6 +151,9 @@ export default {
    * @returns {void}
    */
   created() {
+    this.restoreSnackbar();
+    window.addEventListener('pagehide', this.keepSnackbar);
+
     const { app } = this.config;
     const seo = app.seo || {};
     const og = seo.og || {};
@@ -211,6 +217,40 @@ export default {
     // snackbar; explicit user logouts (nav / profile / org) call signout() with no
     // arg and keep the "success: Signed out" toast (#4305).
     setupInterceptors(this.config, this.snackbar, () => authStore.signout(true), () => authStore.refreshAbilities(), () => authStore.isLoggedIn);
+  },
+  beforeUnmount() {
+    window.removeEventListener('pagehide', this.keepSnackbar);
+  },
+  methods: {
+    /**
+     * @desc Keep the message on screen across the page load that follows a sign-out
+     * (`reloadOnNextNavigation`, see app.router.js): the user must see « Signed out »,
+     * and above all an error when the server refused it.
+     * @param {PageTransitionEvent} event - `persisted`: the page is frozen for a « back », not reloaded.
+     * @returns {void}
+     */
+    keepSnackbar(event) {
+      if (event.persisted || !this.authStore.reloadOnNextNavigation || !this.snackbar.status) return;
+      const { text, color } = this.snackbar;
+      try {
+        sessionStorage.setItem(SNACKBAR_KEY, JSON.stringify({ text, color }));
+      } catch {
+        // storage blocked: the message is lost, nothing else
+      }
+    },
+    /**
+     * @desc Show once the message kept by {@link keepSnackbar}.
+     * @returns {void}
+     */
+    restoreSnackbar() {
+      try {
+        const kept = JSON.parse(sessionStorage.getItem(SNACKBAR_KEY));
+        sessionStorage.removeItem(SNACKBAR_KEY);
+        if (kept) Object.assign(this.snackbar, { text: kept.text, color: kept.color, status: true });
+      } catch {
+        // storage blocked or unreadable value: no message
+      }
+    },
   },
 };
 </script>

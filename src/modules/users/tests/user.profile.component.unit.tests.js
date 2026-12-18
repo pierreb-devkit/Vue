@@ -76,3 +76,14 @@ describe('user.profile.component — no organizations coupling', () => {
     expect(wrapper.vm.form.email).toBe('jane@example.com');
   });
 });
+
+describe('user.profile.component — expired session', () => {
+  it('keeps what is being typed when the user becomes empty, and follows a real user', async () => {
+    const wrapper = mountProfile();
+    wrapper.vm.form.firstName = 'Janet';
+    await wrapper.setProps({ user: {} });
+    expect(wrapper.vm.form).toMatchObject({ firstName: 'Janet', lastName: 'Doe', email: 'jane@example.com' });
+    await wrapper.setProps({ user: { firstName: 'Ann', email: 'ann@example.com' } });
+    expect(wrapper.vm.form).toMatchObject({ firstName: 'Ann', lastName: '', email: 'ann@example.com' });
+  });
+});
