@@ -119,6 +119,8 @@ export default {
   // byte-identical until a downstream opts in via `src/config/defaults/<project>.config.js`:
   //   app.itemNoun              — noun for the items a workspace groups, default 'projects'
   //   billing.meterPeriodWord   — billing period word in meter-mode upgrade copy, default 'monthly'
+  //   billing.meterAlert.location     — where the usage toast opens (Vuetify snackbar location), default 'bottom right'
+  //   billing.meterAlert.bottomOffset — px between the usage toast and the screen bottom (number >= 0), default 0
   //   billing.freePlanBlurb     — full free-plan upgrade paragraph (see billing.subscriptions.component.vue)
   //   billing.planBadge.plans / billing.planBadge.fallbackColor — see billing.planBadge.component.vue
 };

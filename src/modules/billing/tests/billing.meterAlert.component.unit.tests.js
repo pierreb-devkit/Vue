@@ -17,9 +17,10 @@ import BillingMeterAlert from '../components/billing.meterAlert.component.vue';
 
 /**
  * @desc Mount the toast with reactive store stand-ins.
+ * @param {Object} [config] - App config exposed as `this.config`
  * @returns {import('@vue/test-utils').VueWrapper}
  */
-const mountAlert = () => shallowMount(BillingMeterAlert);
+const mountAlert = (config = {}) => shallowMount(BillingMeterAlert, { global: { mocks: { config } } });
 
 describe('billing.meterAlert.component', () => {
   beforeEach(() => {
@@ -66,6 +67,31 @@ describe('billing.meterAlert.component', () => {
     const wrapper = mountAlert();
     await setMeter(85, 100, 0);
     expect(wrapper.findComponent({ name: 'VSnackbar' }).attributes('location')).toBe('bottom right');
+  });
+
+  it('sits flush with the screen bottom by default', async () => {
+    const wrapper = mountAlert();
+    await setMeter(85, 100, 0);
+    expect(wrapper.findComponent({ name: 'VSnackbar' }).attributes('style')).toContain('--billing-meter-alert-offset: 0px');
+  });
+
+  it('opens where the app config says', async () => {
+    const wrapper = mountAlert({ billing: { meterAlert: { location: 'top center' } } });
+    await setMeter(85, 100, 0);
+    expect(wrapper.findComponent({ name: 'VSnackbar' }).attributes('location')).toBe('top center');
+  });
+
+  it('lifts by the configured bottom offset', async () => {
+    const wrapper = mountAlert({ billing: { meterAlert: { bottomOffset: 96 } } });
+    await setMeter(85, 100, 0);
+    expect(wrapper.findComponent({ name: 'VSnackbar' }).attributes('style')).toContain('--billing-meter-alert-offset: 96px');
+  });
+
+  it.each([-10, '96', NaN, Infinity, null])('falls back to 0 for an invalid bottom offset (%s)', async (bottomOffset) => {
+    const wrapper = mountAlert({ billing: { meterAlert: { bottomOffset } } });
+    await setMeter(85, 100, 0);
+    expect(wrapper.vm.bottomOffset).toBe(0);
+    expect(wrapper.findComponent({ name: 'VSnackbar' }).attributes('style')).toContain('--billing-meter-alert-offset: 0px');
   });
 
   it('never alerts a global admin', async () => {
