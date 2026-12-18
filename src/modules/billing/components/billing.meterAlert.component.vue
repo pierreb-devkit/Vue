@@ -5,6 +5,7 @@
   <v-snackbar
     v-if="isLoggedIn && meterMode"
     v-model="meterAlert.visible"
+    class="billing-meter-alert"
     location="bottom right"
     :timeout="6000"
     :color="meterAlert.color"
@@ -155,3 +156,11 @@ export default {
   },
 };
 </script>
+
+<style>
+/* Vuetify pads a snackbar by the space bottom app bars reserve. The only one here is the
+   footer, which scrolls with the page, so that space would lift the toast mid-screen. */
+.billing-meter-alert.v-snackbar {
+  padding-bottom: 0;
+}
+</style>
