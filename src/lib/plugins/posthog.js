@@ -45,7 +45,7 @@ export default {
       persistence: 'memory',
       opt_in_site_apps: false,
 
-      // Credential query params (OAuth `req`, `code`, `state`) never leave in an event URL.
+      // Credential query params (OAuth `req`, `code`, `state`, `inviteToken`) never leave in an event URL.
       before_send: stripSensitiveEventUrls,
 
       autocapture: isEnabled(phConfig.autoCapture),

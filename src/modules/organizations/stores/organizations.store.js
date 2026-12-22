@@ -389,6 +389,20 @@ export const useOrganizationsStore = defineStore('organizations', {
     },
 
     /**
+     * @desc Get the signup link of a pending organization invitation, to copy. The link
+     *       joins the organization: it is returned to the caller only, never stored or
+     *       logged. Silent: the caller shows one toast, once the copy is done or refused.
+     * @param {string} organizationId - The organization owning the invitation
+     * @param {string} invitationId - The pending invitation
+     * @returns {Promise<string>} The signup link
+     */
+    async getEmailInvitationLink(organizationId, invitationId) {
+      const api = apiBase();
+      const res = await axios.post(`${api}/organizations/${organizationId}/invitations/${invitationId}/link`, undefined, { __silent: true });
+      return res.data.data.url;
+    },
+
+    /**
      * @desc Revoke a pending organization invitation and drop it from the local list.
      * @param {string} organizationId - The organization owning the invitation
      * @param {string} invitationId - The pending invitation

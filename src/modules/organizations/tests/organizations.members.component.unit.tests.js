@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { shallowMount, flushPromises } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 
@@ -42,6 +42,7 @@ const sharedStubs = {
   'v-text-field': { template: '<input />' },
   'v-select': { template: '<select />' },
   'v-alert': { template: '<div><slot /></div>' },
+  'v-snackbar': { template: '<div><slot /></div>' },
 };
 
 const config = {
@@ -326,13 +327,22 @@ const rowsStub = {
 
 const invitation = { id: 'i1', email: 'new@example.com', role: 'admin', organizationId: 'org1', status: 'pending', createdAt: '2026-11-25T10:00:00.000Z' };
 
+const link = 'https://app.example.com/signup?inviteToken=TOKEN';
+const writeText = vi.fn();
+
 describe('organizations.members.component — invite an email with no account', () => {
   beforeEach(() => {
+    writeText.mockReset().mockResolvedValue();
+    vi.stubGlobal('navigator', { clipboard: { writeText } });
     setActivePinia(createPinia());
     abilityMock.can.mockReset();
     abilityMock.can.mockReturnValue(true);
     abilityMock.rules = [{ action: 'create', subject: 'Membership' }];
     modulesMock.invitations = true;
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
   });
 
   /**
@@ -357,15 +367,27 @@ describe('organizations.members.component — invite an email with no account', 
     expect(wrapper.find('[data-test="org-add-member-submit"]').exists()).toBe(false);
   });
 
-  it('confirmInviteEmail invites the email with the role, refreshes invitations, and closes', async () => {
-    const inviteEmail = vi.fn().mockResolvedValue({ id: 'i9' });
-    const { wrapper, store } = await mountNotFound({ inviteEmail });
+  it('confirmInviteEmail invites the email with the role, refreshes invitations, and offers the link to copy', async () => {
+    const inviteEmail = vi.fn().mockResolvedValue({ id: 'i9', email: 'ghost@example.com' });
+    const getEmailInvitationLink = vi.fn().mockResolvedValue(link);
+    const { wrapper, store } = await mountNotFound({ inviteEmail, getEmailInvitationLink });
     store.fetchEmailInvitations.mockClear();
     wrapper.vm.addDialog.role = 'admin';
     await wrapper.vm.confirmInviteEmail();
     expect(inviteEmail).toHaveBeenCalledWith('org1', 'ghost@example.com', 'admin');
     expect(store.fetchEmailInvitations).toHaveBeenCalledWith('org1');
-    expect(wrapper.vm.addDialog.show).toBe(false);
+    expect(wrapper.vm.addDialog.show).toBe(true);
+    const panel = wrapper.find('[data-test="org-add-member-invited"]');
+    expect(panel.text()).toContain('ghost@example.com');
+    expect(panel.text()).toContain('They will confirm their email to join.');
+    await wrapper.find('[data-test="org-add-member-copy"]').trigger('click');
+    await flushPromises();
+    expect(getEmailInvitationLink).toHaveBeenCalledWith('org1', 'i9');
+    expect(writeText).toHaveBeenCalledWith(link);
+    // The next opening starts from the search again.
+    wrapper.vm.openAddDialog();
+    await wrapper.vm.$nextTick();
+    expect(wrapper.find('[data-test="org-add-member-invited"]').exists()).toBe(false);
   });
 
   it('confirmInviteEmail keeps the dialog open on error (e.g. a live invitation exists)', async () => {
@@ -417,6 +439,7 @@ describe('organizations.members.component — invite an email with no account', 
     // Name cell shows the email; avatar is the envelope, not "?" initials.
     expect(row.find('[data-test="name-cell"]').text()).toBe('new@example.com');
     expect(row.find('[data-test="invitation-avatar"]').exists()).toBe(true);
+    expect(row.find('[data-test="invitation-copy"]').exists()).toBe(true);
     expect(row.find('[data-test="invitation-resend"]').exists()).toBe(true);
     expect(row.find('[data-test="invitation-revoke"]').exists()).toBe(true);
     expect(row.find('[data-test="member-remove"]').exists()).toBe(false);
@@ -430,6 +453,7 @@ describe('organizations.members.component — invite an email with no account', 
     expect(pending.find('[data-test="name-cell"]').text()).toBe('b@example.com');
     expect(pending.find('[data-test="member-remove"]').exists()).toBe(true);
     expect(pending.find('[data-test="invitation-resend"]').exists()).toBe(false);
+    expect(pending.find('[data-test="invitation-copy"]').exists()).toBe(false);
   });
 
   it('invitationRows: first page only, filtered by search, and scoped to this organization', async () => {
@@ -442,6 +466,75 @@ describe('organizations.members.component — invite an email with no account', 
     expect(wrapper.vm.invitationRows.map((r) => r.id)).toEqual(['i3']);
     await wrapper.vm.fetchMembers('1&5');
     expect(wrapper.vm.invitationRows).toEqual([]);
+  });
+
+  it('the row button copies the link and confirms with one toast', async () => {
+    const getEmailInvitationLink = vi.fn().mockResolvedValue(link);
+    const { wrapper } = await mountComponent({ emailInvitations: [invitation], getEmailInvitationLink }, { coreDataTableComponent: rowsStub });
+    const button = wrapper.find('[data-test="row-i1"] [data-test="invitation-copy"]');
+    expect(button.attributes('aria-label')).toBe('Copy invitation link');
+    await button.trigger('click');
+    await flushPromises();
+    expect(getEmailInvitationLink).toHaveBeenCalledWith('org1', 'i1');
+    expect(writeText).toHaveBeenCalledWith(link);
+    expect(wrapper.vm.linkToast).toEqual({ show: true, text: 'Link copied. They will confirm their email to join.', color: 'success' });
+    expect(wrapper.vm.manualLink).toBe('');
+    expect(wrapper.vm.copyingId).toBeNull();
+    expect(wrapper.html()).not.toContain('TOKEN');
+  });
+
+  it('copyInvitationLink is single-flight', async () => {
+    const getEmailInvitationLink = vi.fn().mockResolvedValue(link);
+    const { wrapper } = await mountComponent({ getEmailInvitationLink });
+    await Promise.all([wrapper.vm.copyInvitationLink('i1'), wrapper.vm.copyInvitationLink('i2')]);
+    expect(getEmailInvitationLink).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ['403', 'Only owners can copy the link of an elevated role invitation'],
+    ['409', 'Invitation is no longer pending'],
+  ])('a %s shows the reason once, copies nothing and refreshes the invitations', async (_status, description) => {
+    const getEmailInvitationLink = vi.fn().mockRejectedValue({ response: { data: { description } } });
+    const { wrapper, store } = await mountComponent({ getEmailInvitationLink });
+    store.fetchEmailInvitations.mockClear();
+    await wrapper.vm.copyInvitationLink('i1');
+    expect(wrapper.vm.linkToast).toEqual({ show: true, text: description, color: 'error' });
+    expect(writeText).not.toHaveBeenCalled();
+    expect(wrapper.vm.manualLink).toBe('');
+    expect(store.fetchEmailInvitations).toHaveBeenCalledWith('org1');
+    expect(wrapper.vm.copyingId).toBeNull();
+  });
+
+  it.each([
+    ['refuses the write', () => ({ clipboard: { writeText: vi.fn().mockRejectedValue(new Error('NotAllowedError')) } })],
+    ['is missing (plain http)', () => ({})],
+  ])('when the clipboard %s, the link shows in a readonly field hidden from analytics', async (_case, navigatorStub) => {
+    vi.stubGlobal('navigator', navigatorStub());
+    const { wrapper, store } = await mountComponent({ getEmailInvitationLink: vi.fn().mockResolvedValue(link) }, {
+      'v-dialog': { props: ['modelValue'], template: '<div><slot v-if="modelValue" /></div>' },
+      'v-text-field': { props: ['modelValue', 'readonly'], template: '<input :value="modelValue" :readonly="readonly" />' },
+    });
+    store.fetchEmailInvitations.mockClear();
+    wrapper.vm.openAddDialog();
+    await wrapper.vm.copyInvitationLink('i1');
+    const dialog = wrapper.find('[data-test="invitation-link-dialog"]');
+    expect(dialog.classes()).toContain('ph-no-capture');
+    const field = dialog.find('[data-test="invitation-link-field"]');
+    expect(field.element.value).toBe(link);
+    expect(field.element.readOnly).toBe(true);
+    // Never as text: session replay records it (it masks input values).
+    expect(wrapper.text()).not.toContain('TOKEN');
+    expect(wrapper.vm.addDialog.show).toBe(false);
+    expect(wrapper.vm.linkToast.show).toBe(false);
+    expect(store.fetchEmailInvitations).not.toHaveBeenCalled();
+
+    // A fresh click may be accepted: the dialog closes and drops the link.
+    vi.stubGlobal('navigator', { clipboard: { writeText } });
+    await dialog.find('[data-test="invitation-link-copy"]').trigger('click');
+    await flushPromises();
+    expect(writeText).toHaveBeenCalledWith(link);
+    expect(wrapper.vm.manualLink).toBe('');
+    expect(wrapper.vm.linkToast.color).toBe('success');
   });
 
   it('resendInvitation calls the store and clears the spinner', async () => {

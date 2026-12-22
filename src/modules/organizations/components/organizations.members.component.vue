@@ -62,8 +62,20 @@
       </template>
       <!-- Actions column -->
       <template #actions="{ item }">
-        <!-- Email invitation row (no account yet): resend the email or revoke it. -->
-        <template v-if="item.invitation">
+        <!-- Email invitation row (no account yet): copy the link, resend the email or revoke it. -->
+        <div v-if="item.invitation" class="d-flex flex-nowrap">
+          <v-btn
+            icon
+            variant="text"
+            size="small"
+            class="mr-1"
+            aria-label="Copy invitation link"
+            :loading="copyingId === item.id"
+            data-test="invitation-copy"
+            @click="copyInvitationLink(item.id)"
+          >
+            <v-icon icon="fa-solid fa-link" size="small"></v-icon>
+          </v-btn>
           <v-btn
             icon
             variant="text"
@@ -87,7 +99,7 @@
           >
             <v-icon icon="fa-solid fa-ban" size="small"></v-icon>
           </v-btn>
-        </template>
+        </div>
         <!-- Role change only makes sense once the invitee has accepted; the
              remove button stays on pending rows — it is the owner's cancel
              affordance for the invitation. -->
@@ -189,117 +201,182 @@
     <!-- Add member dialog: search a user by exact email, then invite them -->
     <v-dialog v-model="addDialog.show" max-width="480" data-test="org-add-member-dialog">
       <v-card class="pa-4">
-        <v-card-title class="text-title-large font-weight-medium">Add member</v-card-title>
-        <v-card-text class="text-body-medium">
-          <p class="text-medium-emphasis mb-4">
-            Search an existing user by their exact email, then send them an invitation.
-            They'll need to accept before they become a member.
-          </p>
-
-          <v-form @submit.prevent="searchUser">
-            <div class="d-flex align-start ga-2">
-              <v-text-field
-                v-model="addDialog.email"
-                label="Email"
-                type="email"
-                variant="outlined"
-                density="comfortable"
-                autofocus
-                hide-details="auto"
-                :rules="emailRules"
-                data-test="org-add-member-email"
-                :disabled="addDialog.searching"
-                @update:model-value="onEmailInput"
-              ></v-text-field>
-              <v-btn
-                color="primary"
-                variant="tonal"
-                :class="config.vuetify.theme.rounded"
-                class="text-none text-body-medium mt-1"
-                type="submit"
-                :loading="addDialog.searching"
-                :disabled="!isValidAddEmail"
-                data-test="org-add-member-search"
-              >
-                Search
-              </v-btn>
-            </div>
-          </v-form>
-
-          <!-- Not found: invite the email when the invitations module is on, else dead-end text -->
-          <v-alert
-            v-if="isNotFound"
-            type="info"
-            variant="tonal"
-            density="comfortable"
-            class="mt-4 text-body-small"
-            :class="config.vuetify.theme.rounded"
-            data-test="org-add-member-notfound"
-          >
-            <template v-if="canInviteEmail()">
-              No account with that email yet. Send an invitation: they'll join this organization when they sign up from the email link.
-            </template>
-            <template v-else>
-              No account with that email yet. Invite them to the platform first, then add them here.
-            </template>
-          </v-alert>
-
-          <!-- Found: matched user + role selector -->
-          <div v-if="addDialog.foundUser" class="mt-4" data-test="org-add-member-found">
-            <v-list-item
+        <!-- Email invited: the same card offers the link to copy -->
+        <template v-if="addDialog.invitation">
+          <v-card-title class="text-title-large font-weight-medium">Invitation created</v-card-title>
+          <v-card-text class="text-body-medium" data-test="org-add-member-invited">
+            <p class="mb-2">You can also copy the link and send it to <strong>{{ addDialog.invitation.email }}</strong> yourself.</p>
+            <p class="text-medium-emphasis">They will confirm their email to join.</p>
+          </v-card-text>
+          <v-card-actions>
+            <v-spacer></v-spacer>
+            <v-btn variant="text" class="text-none text-body-medium" @click="addDialog.show = false">Done</v-btn>
+            <v-btn
+              color="primary"
+              variant="flat"
               :class="config.vuetify.theme.rounded"
-              class="px-3 py-2 bg-surface-variant"
+              class="text-none text-body-medium"
+              :loading="copyingId !== null"
+              data-test="org-add-member-copy"
+              @click="copyInvitationLink(addDialog.invitation.id || addDialog.invitation._id)"
             >
-              <template #prepend>
-                <userAvatarComponent :user="addDialog.foundUser" :size="40" class="mr-3" />
-              </template>
-              <v-list-item-title class="text-body-medium font-weight-medium">{{ addDialog.foundUser.email }}</v-list-item-title>
-            </v-list-item>
-          </div>
+              <v-icon start icon="fa-solid fa-link" size="small"></v-icon>
+              Copy link
+            </v-btn>
+          </v-card-actions>
+        </template>
+        <template v-else>
+          <v-card-title class="text-title-large font-weight-medium">Add member</v-card-title>
+          <v-card-text class="text-body-medium">
+            <p class="text-medium-emphasis mb-4">
+              Search an existing user by their exact email, then send them an invitation.
+              They'll need to accept before they become a member.
+            </p>
 
-          <!-- Role granted on accept (found user) or on join (email invitation) -->
-          <v-select
-            v-if="addDialog.foundUser || (isNotFound && canInviteEmail())"
-            v-model="addDialog.role"
-            :items="availableRoles"
-            item-title="title"
-            item-value="value"
-            label="Role"
+            <v-form @submit.prevent="searchUser">
+              <div class="d-flex align-start ga-2">
+                <v-text-field
+                  v-model="addDialog.email"
+                  label="Email"
+                  type="email"
+                  variant="outlined"
+                  density="comfortable"
+                  autofocus
+                  hide-details="auto"
+                  :rules="emailRules"
+                  data-test="org-add-member-email"
+                  :disabled="addDialog.searching"
+                  @update:model-value="onEmailInput"
+                ></v-text-field>
+                <v-btn
+                  color="primary"
+                  variant="tonal"
+                  :class="config.vuetify.theme.rounded"
+                  class="text-none text-body-medium mt-1"
+                  type="submit"
+                  :loading="addDialog.searching"
+                  :disabled="!isValidAddEmail"
+                  data-test="org-add-member-search"
+                >
+                  Search
+                </v-btn>
+              </div>
+            </v-form>
+
+            <!-- Not found: invite the email when the invitations module is on, else dead-end text -->
+            <v-alert
+              v-if="isNotFound"
+              type="info"
+              variant="tonal"
+              density="comfortable"
+              class="mt-4 text-body-small"
+              :class="config.vuetify.theme.rounded"
+              data-test="org-add-member-notfound"
+            >
+              <template v-if="canInviteEmail()">
+                No account with that email yet. Send an invitation: they'll join this organization when they sign up from the email link.
+              </template>
+              <template v-else>
+                No account with that email yet. Invite them to the platform first, then add them here.
+              </template>
+            </v-alert>
+
+            <!-- Found: matched user + role selector -->
+            <div v-if="addDialog.foundUser" class="mt-4" data-test="org-add-member-found">
+              <v-list-item
+                :class="config.vuetify.theme.rounded"
+                class="px-3 py-2 bg-surface-variant"
+              >
+                <template #prepend>
+                  <userAvatarComponent :user="addDialog.foundUser" :size="40" class="mr-3" />
+                </template>
+                <v-list-item-title class="text-body-medium font-weight-medium">{{ addDialog.foundUser.email }}</v-list-item-title>
+              </v-list-item>
+            </div>
+
+            <!-- Role granted on accept (found user) or on join (email invitation) -->
+            <v-select
+              v-if="addDialog.foundUser || (isNotFound && canInviteEmail())"
+              v-model="addDialog.role"
+              :items="availableRoles"
+              item-title="title"
+              item-value="value"
+              label="Role"
+              variant="outlined"
+              density="comfortable"
+              hide-details="auto"
+              class="mt-4"
+              :class="config.vuetify.theme.rounded"
+              data-test="org-add-member-role"
+            ></v-select>
+          </v-card-text>
+
+          <v-card-actions>
+            <v-spacer></v-spacer>
+            <v-btn
+              variant="text"
+              class="text-none text-body-medium"
+              :disabled="addDialog.adding"
+              @click="addDialog.show = false"
+            >
+              Cancel
+            </v-btn>
+            <!-- Found user → membership invite; not found → email invitation -->
+            <v-btn
+              v-if="addDialog.foundUser || (isNotFound && canInviteEmail())"
+              color="primary"
+              variant="flat"
+              :class="config.vuetify.theme.rounded"
+              class="text-none text-body-medium"
+              :loading="addDialog.adding"
+              :data-test="addDialog.foundUser ? 'org-add-member-submit' : 'org-add-member-invite'"
+              @click="addDialog.foundUser ? confirmAddMember() : confirmInviteEmail()"
+            >
+              Send invitation
+            </v-btn>
+          </v-card-actions>
+        </template>
+      </v-card>
+    </v-dialog>
+
+    <!-- Clipboard refused: the link to copy by hand. A readonly input (session replay masks
+         inputs) under `ph-no-capture`: the link must never reach analytics. -->
+    <v-dialog :model-value="!!manualLink" max-width="480" @update:model-value="manualLink = ''">
+      <v-card class="pa-4 ph-no-capture" data-test="invitation-link-dialog">
+        <v-card-title class="text-title-large font-weight-medium">Copy the invitation link</v-card-title>
+        <v-card-text class="text-body-medium">
+          <v-text-field
+            :model-value="manualLink"
+            label="Invitation link"
+            readonly
             variant="outlined"
             density="comfortable"
-            hide-details="auto"
-            class="mt-4"
-            :class="config.vuetify.theme.rounded"
-            data-test="org-add-member-role"
-          ></v-select>
+            hide-details
+            data-test="invitation-link-field"
+            @focus="$event.target.select()"
+          ></v-text-field>
+          <p class="text-medium-emphasis mt-4">They will confirm their email to join.</p>
         </v-card-text>
-
         <v-card-actions>
           <v-spacer></v-spacer>
+          <v-btn variant="text" class="text-none text-body-medium" @click="manualLink = ''">Close</v-btn>
           <v-btn
-            variant="text"
-            class="text-none text-body-medium"
-            :disabled="addDialog.adding"
-            @click="addDialog.show = false"
-          >
-            Cancel
-          </v-btn>
-          <!-- Found user → membership invite; not found → email invitation -->
-          <v-btn
-            v-if="addDialog.foundUser || (isNotFound && canInviteEmail())"
             color="primary"
             variant="flat"
             :class="config.vuetify.theme.rounded"
             class="text-none text-body-medium"
-            :loading="addDialog.adding"
-            :data-test="addDialog.foundUser ? 'org-add-member-submit' : 'org-add-member-invite'"
-            @click="addDialog.foundUser ? confirmAddMember() : confirmInviteEmail()"
+            data-test="invitation-link-copy"
+            @click="writeLink(manualLink)"
           >
-            Send invitation
+            Copy link
           </v-btn>
         </v-card-actions>
       </v-card>
     </v-dialog>
+
+    <v-snackbar v-model="linkToast.show" location="top right" :color="linkToast.color" :timeout="5000" data-test="invitation-link-toast">
+      {{ linkToast.text }}
+    </v-snackbar>
   </div>
 </template>
 
@@ -313,6 +390,7 @@ import { useOrganizationsStore } from '../stores/organizations.store';
 import roleColor from '../../../lib/helpers/roleColor';
 import { email, isEmail } from '../../../lib/helpers/rules';
 import { isModuleActive } from '../../../lib/helpers/modules';
+import { sanitizeApiError } from '../../../lib/helpers/apiError';
 import coreDataTableComponent from '../../core/components/core.datatable.component.vue';
 import userAvatarComponent from '../../core/components/user.avatar.component.vue';
 /**
@@ -364,6 +442,11 @@ export default {
       },
       // Id of the email invitation whose resend is in flight (button spinner).
       resendingId: null,
+      // Id of the email invitation whose link is being fetched (button spinner).
+      copyingId: null,
+      // Invitation link shown to copy by hand when the clipboard refuses it ('' = dialog closed).
+      manualLink: '',
+      linkToast: { show: false, text: '', color: 'success' },
       // Page index (0-based) and search of the last members fetch: email invitation
       // rows are merged on the first page only, filtered by the same search.
       membersPage: 0,
@@ -385,6 +468,8 @@ export default {
         // availableRoles[0] — see defaultRole(). Initialized here for shape only.
         role: '',
         adding: false,
+        // The email invitation just created: the dialog then offers its link to copy.
+        invitation: null,
       },
     };
   },
@@ -644,6 +729,43 @@ export default {
       }
     },
     /**
+     * @desc Copy the signup link of a pending email invitation. On an error (403: the role is
+     *       above the viewer's rights, 409: accepted or revoked meanwhile) show the reason and
+     *       refresh the list.
+     * @param {string} invitationId - The pending invitation
+     * @returns {Promise<void>}
+     */
+    async copyInvitationLink(invitationId) {
+      if (this.copyingId) return;
+      const organizationsStore = useOrganizationsStore();
+      this.copyingId = invitationId;
+      try {
+        await this.writeLink(await organizationsStore.getEmailInvitationLink(this.organizationId, invitationId));
+      } catch (err) {
+        this.linkToast = { show: true, text: sanitizeApiError(err, 'Could not copy the link. Please try again.', 'description'), color: 'error' };
+        await this.fetchInvitations();
+      } finally {
+        this.copyingId = null;
+      }
+    },
+    /**
+     * @desc Write an invitation link to the clipboard and confirm with a toast. When the
+     *       browser refuses (no clipboard on plain http, or the click is too old after the
+     *       API call) show the link in a dialog instead. Never log the link.
+     * @param {string} url - The invitation link
+     * @returns {Promise<void>}
+     */
+    async writeLink(url) {
+      try {
+        await navigator.clipboard.writeText(url);
+        this.manualLink = '';
+        this.linkToast = { show: true, text: 'Link copied. They will confirm their email to join.', color: 'success' };
+      } catch {
+        this.addDialog.show = false;
+        this.manualLink = url;
+      }
+    },
+    /**
      * @desc The default role for a new add-member dialog — first available role,
      *       falling back to 'member'. Single source of truth for the role default.
      * @returns {string}
@@ -664,6 +786,7 @@ export default {
         foundUser: null,
         role: this.defaultRole(),
         adding: false,
+        invitation: null,
       };
     },
     /**
@@ -729,8 +852,8 @@ export default {
     },
     /**
      * @desc Invite the searched email (no account yet) into the organization with the
-     *       chosen role. On success refresh the invitation rows and close; on an error
-     *       (e.g. 409 a live invitation already exists) keep the dialog open — the
+     *       chosen role. On success refresh the invitation rows and offer the link to copy;
+     *       on an error (e.g. 409 a live invitation already exists) keep the dialog open — the
      *       interceptor toasts the reason.
      * @returns {Promise<void>}
      */
@@ -739,9 +862,9 @@ export default {
       const organizationsStore = useOrganizationsStore();
       this.addDialog.adding = true;
       try {
-        await organizationsStore.inviteEmail(this.organizationId, this.addDialog.email, this.addDialog.role);
+        const invitation = await organizationsStore.inviteEmail(this.organizationId, this.addDialog.email, this.addDialog.role);
         await this.fetchInvitations();
-        this.addDialog.show = false;
+        this.addDialog.invitation = invitation;
       } catch {
         // interceptor handles snackbar
       } finally {

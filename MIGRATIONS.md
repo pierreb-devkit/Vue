@@ -4,6 +4,14 @@ Breaking changes and upgrade notes for downstream projects.
 
 ---
 
+## organizations: copy an invite link, and invite tokens kept out of analytics (2026-12-22, #4964)
+
+- **Copy link:** each pending email invite in the members list has a copy button, and the add-member dialog now stays open after an email invite to offer the same link (it used to close; update a downstream test that expects it closed). It calls `POST /api/organizations/:organizationId/invitations/:invitationId/link`, so update the API first. New store action `getEmailInvitationLink(organizationId, invitationId)`.
+- **Sign-up:** the email field is read-only with a valid invite.
+- **Analytics:** `inviteToken` joins `req`, `code` and `state`: dropped from every URL sent to PostHog, web vitals metrics included. The invite email link proves the address, so ship this before or with the API update. Session replay recordings are still not cleaned: mask `inviteToken` in PostHog too if replay is on.
+
+---
+
 ## release and commit tools need Node 26.13.1 or later (2026-12-17)
 
 `semantic-release` 26, `@semantic-release/changelog` 8, `@semantic-release/git` 12 and `commitizen` 6 declare Node 26.13 or later (26.13.1 for commitizen). `.nvmrc` stays `26`: run `nvm install 26` to get a recent one. A downstream project bumps `semantic-release` first or in the same commit as the two plugins: they need the core package it installs. Configuration and release output are the same; the changelog now writes « references » instead of « closes » for an issue a commit only mentions.
