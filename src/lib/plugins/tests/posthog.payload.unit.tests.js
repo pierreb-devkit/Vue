@@ -17,7 +17,7 @@ const readBody = async (body) => {
   const bytes = Buffer.from(body.arrayBuffer ? await body.arrayBuffer() : body);
   if (bytes[0] === 0x1f && bytes[1] === 0x8b) return gunzipSync(bytes).toString();
   const text = decodeURIComponent(bytes.toString().replace(/^data=/, ''));
-  return text.startsWith('{') ? text : Buffer.from(text, 'base64').toString();
+  return /^[{[]/.test(text) ? text : Buffer.from(text, 'base64').toString();
 };
 
 describe('events sent by the PostHog SDK', () => {
