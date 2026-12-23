@@ -24,9 +24,10 @@ function capture(event, properties = {}) {
 
 /**
  * Query params that carry a credential or a one-time secret (an OAuth signed
- * request, authorization code or state). They never reach analytics.
+ * request, authorization code or state, an invite token). They never reach analytics.
  */
-const SENSITIVE_QUERY_PARAMS = ['req', 'code', 'state'];
+const SENSITIVE_QUERY_PARAMS = ['req', 'code', 'state', 'inviteToken'];
+const SENSITIVE_QUERY_PATTERN = new RegExp(`[?&](${SENSITIVE_QUERY_PARAMS.join('|')})=`);
 
 const PLACEHOLDER_ORIGIN = 'https://placeholder.invalid';
 
@@ -44,7 +45,7 @@ function stripSensitiveParams(value) {
     url = new URL(value, PLACEHOLDER_ORIGIN);
   } catch {
     // Unparseable: cannot be cleaned param by param, so drop the whole query and hash.
-    return /[?&](req|code|state)=/.test(value) ? value.split('?')[0] : value;
+    return SENSITIVE_QUERY_PATTERN.test(value) ? value.split('?')[0] : value;
   }
   // mailto:, capacitor: and the like are not rebuilt (origin would be "null").
   if (url.protocol !== 'http:' && url.protocol !== 'https:') return value;
@@ -94,6 +95,13 @@ function stripSensitiveEventUrls(event) {
         if (el && typeof el.attr__href === 'string') el.attr__href = stripSensitiveParams(el.attr__href);
       });
     }
+    // Web vitals repeat the page URL inside each metric.
+    Object.keys(props).forEach((key) => {
+      const metric = key.startsWith('$web_vitals_') ? props[key] : null;
+      ['$current_url', 'navigationURL'].forEach((urlKey) => {
+        if (typeof metric?.[urlKey] === 'string') metric[urlKey] = stripSensitiveParams(metric[urlKey]);
+      });
+    });
     // Heatmap data is keyed by the page URL.
     const heatmap = props.$heatmap_data;
     if (heatmap && typeof heatmap === 'object' && !Array.isArray(heatmap)) {

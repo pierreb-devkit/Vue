@@ -86,7 +86,7 @@
           </v-card-actions>
         </template>
         <template v-else>
-          <v-card-text data-test="invite-created-link">
+          <v-card-text class="ph-no-capture" data-test="invite-created-link">
             <p class="text-body-medium text-medium-emphasis mb-2">
               Invitation sent. This signup link is shown only once — the list never exposes it again.
             </p>

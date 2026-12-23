@@ -2,7 +2,7 @@
  * Module dependencies.
  */
 import posthog from 'posthog-js';
-import { stripSensitiveEventUrls } from '../helpers/analytics';
+import { stripSensitiveEventUrls, stripSensitiveParams } from '../helpers/analytics';
 
 /**
  * Normalise a boolean-like value.
@@ -12,6 +12,9 @@ import { stripSensitiveEventUrls } from '../helpers/analytics';
  * @returns {boolean}
  */
 const isEnabled = (value) => value === true || value === 'true';
+
+/** API paths that end with a single-use token. */
+const TOKEN_PATH = /\/(invitations\/verify|verify-email)\/[^/?#]+/;
 
 /**
  * Plugin setup.
@@ -45,7 +48,7 @@ export default {
       persistence: 'memory',
       opt_in_site_apps: false,
 
-      // Credential query params (OAuth `req`, `code`, `state`) never leave in an event URL.
+      // Credential query params (OAuth `req`, `code`, `state`, `inviteToken`) never leave in an event URL.
       before_send: stripSensitiveEventUrls,
 
       autocapture: isEnabled(phConfig.autoCapture),
@@ -53,7 +56,18 @@ export default {
 
       disable_session_recording: !sessionReplayEnabled,
       ...(sessionReplayEnabled && {
-        session_recording: { maskAllInputs: true },
+        session_recording: {
+          maskAllInputs: true,
+          // A response body can hold an invite link: never record bodies, whatever the project setting.
+          recordBody: false,
+          // `before_send` does not see inside a recording: clean the page address and the
+          // recorded links (the OAuth buttons carry the invite token) here.
+          maskCapturedNetworkRequestFn: (request) => ({
+            ...request,
+            name: stripSensitiveParams(request.name)?.replace(TOKEN_PATH, '/$1/REDACTED'),
+          }),
+          maskAttributeFn: (name, value) => (name === 'href' ? stripSensitiveParams(value) : value),
+        },
       }),
 
       advanced_disable_feature_flags: !isEnabled(phConfig.featureFlags),

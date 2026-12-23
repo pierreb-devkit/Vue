@@ -97,6 +97,11 @@ describe('analytics helper', () => {
       expect(out).toBe('https://a b.com/x');
     });
 
+    it.each(['req', 'code', 'state', 'inviteToken'])('drops %s from a parseable and an unparseable url', (key) => {
+      expect(stripSensitiveParams(`/signup?${key}=TOKEN.abc&tab=1`)).toBe('/signup?tab=1');
+      expect(stripSensitiveParams(`https://a b.com/x?tab=1&${key}=TOKEN.abc`)).toBe('https://a b.com/x');
+    });
+
     it('leaves an unparseable url without a credential unchanged', () => {
       expect(stripSensitiveParams('https://a b.com/x?q=1')).toBe('https://a b.com/x?q=1');
     });
@@ -172,6 +177,42 @@ describe('analytics helper', () => {
       expect(JSON.stringify(out)).not.toContain('TOKEN');
       expect(out.properties.$elements[0].attr__href).toBe('/signup?redirect=%2Fconnect');
       expect(out.properties.$elements_chain).toContain('attr__href="/signup?redirect=%2Fconnect"href="/signup?redirect=%2Fconnect"nth-child="1"');
+    });
+
+    it('strips the invite token from the page URLs and the clicked OAuth button', () => {
+      const page = 'https://app.example.com/signup?inviteToken=TOKEN.abc';
+      const href = 'https://api.example.com/api/auth/google?inviteToken=TOKEN.abc';
+      const out = stripSensitiveEventUrls({
+        event: '$autocapture',
+        properties: {
+          $current_url: page,
+          $session_entry_url: page,
+          $referrer: page,
+          $external_click_url: href,
+          $elements: [{ tag_name: 'span' }, { tag_name: 'a', attr__href: href }],
+          $elements_chain: `span:nth-child="1";a:attr__href="${href}"href="${href}"nth-child="1"`,
+          $heatmap_data: { [page]: [{ x: 1 }] },
+        },
+        $set_once: { $initial_current_url: page },
+      });
+      expect(JSON.stringify(out)).not.toContain('TOKEN');
+      expect(out.properties.$current_url).toBe('https://app.example.com/signup');
+      expect(out.properties.$elements[1].attr__href).toBe('https://api.example.com/api/auth/google');
+    });
+
+    it('cleans the page URL repeated inside each web vitals metric', () => {
+      const page = 'https://app.example.com/signup?inviteToken=TOKEN';
+      const out = stripSensitiveEventUrls({
+        event: '$web_vitals',
+        properties: {
+          $current_url: page,
+          $web_vitals_LCP_event: { name: 'LCP', value: 12, $current_url: page, navigationURL: page },
+          $web_vitals_LCP_value: 12,
+        },
+      });
+      expect(JSON.stringify(out)).not.toContain('TOKEN');
+      expect(out.properties.$web_vitals_LCP_event).toMatchObject({ name: 'LCP', value: 12, $current_url: 'https://app.example.com/signup' });
+      expect(out.properties.$web_vitals_LCP_value).toBe(12);
     });
 
     it('cleans a $set_once nested in the event properties', () => {

@@ -123,6 +123,7 @@
           <v-text-field
             v-model="email"
             :rules="[rules.required, rules.mail]"
+            :readonly="Boolean(invite?.valid && invite.email)"
             placeholder="name@example.com"
             variant="outlined"
             density="comfortable"

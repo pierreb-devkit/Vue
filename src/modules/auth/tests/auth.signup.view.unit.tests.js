@@ -775,6 +775,23 @@ describe('auth.signup.view', () => {
       expect(signupSpy).toHaveBeenCalledWith(expect.objectContaining({ inviteToken: 'tok123', email: 'guest@example.com' }));
     });
 
+    test.each([
+      ['a valid invite locks the email (readonly, still a submitted value)', { valid: true, email: 'guest@example.com' }, true],
+      ['an invalid invite leaves the email editable', { valid: false, email: null }, false],
+    ])('%s', async (_case, verifyInvite, locked) => {
+      const wrapper = await mountSignup({
+        query: { inviteToken: 'tok123.abc' },
+        serverConfig: { sign: { up: true } },
+        verifyInvite,
+      });
+      await flushPromises();
+      expect(verifyInviteMock).toHaveBeenCalledWith('tok123.abc');
+      const field = wrapper.find('input[placeholder="name@example.com"]').element;
+      expect(field.readOnly).toBe(locked);
+      expect(field.disabled).toBe(false);
+      expect(field.value).toBe(locked ? 'guest@example.com' : '');
+    });
+
     test('with an invalid invite (valid: false) and signup disabled, the disabled alert is shown and no form', async () => {
       const wrapper = await mountSignup({
         query: { inviteToken: 'expired-token' },

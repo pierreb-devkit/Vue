@@ -746,6 +746,19 @@ describe('Organizations Store', () => {
       expect(result).toEqual({ id: 'i1' });
     });
 
+    it('getEmailInvitationLink POSTs silently to the link route and returns the url without storing it', async () => {
+      const store = useOrganizationsStore();
+      const url = 'https://app.example.com/signup?inviteToken=TOKEN';
+      axios.post.mockResolvedValueOnce({ data: { data: { url } } });
+
+      const result = await store.getEmailInvitationLink('org1', 'i1');
+
+      expect(axios.post).toHaveBeenCalledWith(`${API}/organizations/org1/invitations/i1/link`, undefined, { __silent: true });
+      expect(result).toBe(url);
+      expect(JSON.stringify(store.$state)).not.toContain('TOKEN');
+      expect(mockCapture).not.toHaveBeenCalled();
+    });
+
     it('revokeEmailInvitation DELETEs the invitation and drops it from the list', async () => {
       const store = useOrganizationsStore();
       store.emailInvitations = [{ id: 'i1' }, { _id: 'i2' }];
