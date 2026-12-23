@@ -154,8 +154,7 @@ function capturePageview(to) {
 function identify(distinctId, properties = {}) {
   if (!isPosthogReady()) return;
   if (!distinctId) return;
-  // Also sent with the feature-flag requests, which `before_send` does not see.
-  posthog.identify(distinctId, cleanValue(properties));
+  posthog.identify(distinctId, properties);
 }
 
 /**

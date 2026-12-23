@@ -38,21 +38,18 @@ describe('events sent by the PostHog SDK', () => {
     vi.resetModules();
     const { default: posthog } = await import('posthog-js');
     const { default: posthogPlugin } = await import('../posthog');
-    const { identify } = await import('../../helpers/analytics');
     const init = posthog.init.bind(posthog);
     // The SDK drops events from a test browser, and batches the others.
     vi.spyOn(posthog, 'init').mockImplementation((key, options) => init(key, { ...options, opt_out_useragent_filter: true, request_batching: false, disable_external_dependency_loading: true }));
-    const analytics = { posthog: { key: 'phc_test', host: 'https://ph.example.com', autoCapture: true, capturePageleave: true, featureFlags: true } };
+    const analytics = { posthog: { key: 'phc_test', host: 'https://ph.example.com', autoCapture: true, capturePageleave: true } };
     posthogPlugin.install({ config: { globalProperties: { config: { analytics } } } });
 
     posthog.opt_in_capturing();
     posthog.capture('$pageview', { $current_url: '/verify-email/SECRET' });
-    identify('user-1', { plan: 'free', from: '/reset?token=SECRET' });
+    posthog.identify('user-1', { plan: 'free', from: '/reset?token=SECRET' });
     posthog.setPersonProperties({ plan: 'pro' });
     posthog.capture('$exception', { $exception_message: 'No match for /reset?token=SECRET', route: { path: '/verify-email/SECRET' } });
     posthog.captureException(new Error('No match for /verify-email?token=SECRET'));
-    posthog.reloadFeatureFlags();
-    await vi.waitFor(() => expect(sent.some((request) => request.includes('/flags/') && request.includes('$initial_current_url'))).toBe(true));
     window.dispatchEvent(new Event('pagehide'));
     await vi.waitFor(() => expect(sent.join()).toContain('$pageleave'));
   });

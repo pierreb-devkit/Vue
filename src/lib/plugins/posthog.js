@@ -87,17 +87,6 @@ export default {
       ...(cookielessModeEnabled && { cookieless_mode: 'on_reject' }),
     });
 
-    // The SDK keeps the first page and referrer, and sends them with its feature-flag
-    // requests, which `before_send` does not see: store them cleaned before it does.
-    if (typeof window !== 'undefined') {
-      posthog.register_once({
-        $initial_person_info: {
-          r: stripSensitiveParams(document.referrer) || '$direct',
-          u: stripSensitiveParams(window.location.href),
-        },
-      });
-    }
-
     app.config.globalProperties.$posthog = posthog;
   },
 };

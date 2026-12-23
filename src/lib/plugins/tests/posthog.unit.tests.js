@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 vi.mock('posthog-js', () => ({
-  default: { init: vi.fn().mockReturnValue('posthog-instance'), register_once: vi.fn() },
+  default: { init: vi.fn().mockReturnValue('posthog-instance') },
 }));
 
 import posthog from 'posthog-js';

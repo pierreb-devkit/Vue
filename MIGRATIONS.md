@@ -6,7 +6,7 @@ Breaking changes and upgrade notes for downstream projects.
 
 ## analytics: page addresses cleaned the same way in every event (2026-12-23, #5038)
 
-- No action needed. `token` joins the params dropped from page addresses, and the last segment of a mail link path is replaced by `REDACTED`. The rule (`req`, `code`, `state`, `inviteToken`, `token`) now covers every property of an event, error events included, so a custom property that holds an address with one of them is cleaned too. The first page sent with the feature-flag requests is cleaned as well (the known limit of the entry below). A downstream dashboard that reads one of these params will no longer find it.
+- No action needed. `token` joins the params dropped from page addresses, and the last segment of a mail link path is replaced by `REDACTED`. The rule (`req`, `code`, `state`, `inviteToken`, `token`) now covers every property of an event, error events included, so a custom property that holds an address with one of them is cleaned too. The known limit of the entry below still holds: with `featureFlags` on (off by default), the SDK sends the first page address with its feature-flag requests, which this rule does not reach. A downstream dashboard that reads one of these params will no longer find it.
 
 ---
 
