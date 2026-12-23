@@ -68,6 +68,7 @@
             icon
             variant="text"
             size="small"
+            density="comfortable"
             class="mr-1"
             aria-label="Copy invitation link"
             :loading="copyingId === item.id"
@@ -80,6 +81,7 @@
             icon
             variant="text"
             size="small"
+            density="comfortable"
             class="mr-1"
             aria-label="Resend invitation"
             :loading="resendingId === item.id"
@@ -92,6 +94,7 @@
             icon
             variant="text"
             size="small"
+            density="comfortable"
             color="error"
             aria-label="Revoke invitation"
             data-test="invitation-revoke"
