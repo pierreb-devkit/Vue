@@ -4,6 +4,13 @@ Breaking changes and upgrade notes for downstream projects.
 
 ---
 
+## web server log: page addresses without their query part (2026-12-23, #5040)
+
+- Using the stack `nginx.example.conf`: no action. The access log keeps nginx's usual line, but the address and the referrer stop at `?`, and the segment after `/verify-email/` or `/invitations/verify/` is `REDACTED`. A tool that reads query params from this log no longer finds them.
+- With your own server file, or a proxy in front that writes its own access log: take the two `map` blocks and the `log_format` from `nginx.example.conf`.
+
+---
+
 ## analytics: page addresses cleaned the same way in every event (2026-12-23, #5038)
 
 - No action needed. `token` joins the params dropped from page addresses, and the last segment of a mail link path is replaced by `REDACTED`. The rule (`req`, `code`, `state`, `inviteToken`, `token`) now covers every property of an event, error events included, so a custom property that holds an address with one of them is cleaned too. The known limit of the entry below still holds: with `featureFlags` on (off by default), the SDK sends the first page address, the referrer and person properties with its feature-flag requests, which this rule does not reach. A downstream dashboard that reads one of these params will no longer find it.
