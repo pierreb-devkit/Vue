@@ -13,6 +13,9 @@ import { stripSensitiveEventUrls, stripSensitiveParams } from '../helpers/analyt
  */
 const isEnabled = (value) => value === true || value === 'true';
 
+/** API paths that end with a single-use token. */
+const TOKEN_PATH = /\/(invitations\/verify|verify-email)\/[^/?#]+/;
+
 /**
  * Plugin setup.
  */
@@ -55,9 +58,14 @@ export default {
       ...(sessionReplayEnabled && {
         session_recording: {
           maskAllInputs: true,
+          // A response body can hold an invite link: never record bodies, whatever the project setting.
+          recordBody: false,
           // `before_send` does not see inside a recording: clean the page address and the
           // recorded links (the OAuth buttons carry the invite token) here.
-          maskCapturedNetworkRequestFn: (request) => ({ ...request, name: stripSensitiveParams(request.name) }),
+          maskCapturedNetworkRequestFn: (request) => ({
+            ...request,
+            name: stripSensitiveParams(request.name)?.replace(TOKEN_PATH, '/$1/REDACTED'),
+          }),
           maskAttributeFn: (name, value) => (name === 'href' ? stripSensitiveParams(value) : value),
         },
       }),

@@ -6,9 +6,9 @@ Breaking changes and upgrade notes for downstream projects.
 
 ## organizations: copy an invite link, and invite tokens kept out of analytics (2026-12-22, #4964)
 
-- **Copy link:** each pending email invite in the members list has a copy button, and the add-member dialog now stays open after an email invite to offer the same link (it used to close; update a downstream test that expects it closed). It calls `POST /api/organizations/:organizationId/invitations/:invitationId/link`, so update the API first. New store action `getEmailInvitationLink(organizationId, invitationId)`.
+- **Copy link:** each pending email invite in the members list has a copy button, and the add-member dialog now stays open after an email invite to offer the same link (it used to close; update a downstream test that expects it closed). It calls `POST /api/organizations/:organizationId/invitations/:invitationId/link`, so it needs that API version. New store action `getEmailInvitationLink(organizationId, invitationId)`.
 - **Sign-up:** the email field is read-only with a valid invite.
-- **Analytics:** `inviteToken` joins `req`, `code` and `state`: dropped from every URL sent to PostHog, web vitals metrics included. The invite email link proves the address, so ship this before or with the API update. With session replay on, the same four params are now also dropped from the recorded page address and links.
+- **Analytics:** `inviteToken` joins `req`, `code` and `state`: dropped from every URL sent to PostHog, web vitals metrics included. The link of the invite **email** proves the address (a copied link does not), so ship this version before or with the API update, never after; until the API is there, only the copy button fails, with a message. With session replay on, the same four params are also dropped from the recorded page address and links, tokens in API paths are hidden, and request / response bodies are never recorded.
 
 ---
 

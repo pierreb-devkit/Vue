@@ -505,6 +505,22 @@ describe('organizations.members.component — invite an email with no account', 
     expect(wrapper.vm.copyingId).toBeNull();
   });
 
+  it('a late refused copy leaves an add-member dialog opened meanwhile alone', async () => {
+    vi.stubGlobal('navigator', {});
+    let answer;
+    const { wrapper } = await mountComponent({ getEmailInvitationLink: vi.fn(() => new Promise((resolve) => { answer = resolve; })) });
+    wrapper.vm.openAddDialog();
+    const copy = wrapper.vm.copyInvitationLink('i1');
+    wrapper.vm.openAddDialog();
+    answer(link);
+    await copy;
+    expect(wrapper.vm.addDialog.show).toBe(true);
+    expect(wrapper.vm.manualLink).toBe(link);
+    // The manual dialog's own copy button has no add-member dialog to close.
+    await wrapper.vm.writeLink(link);
+    expect(wrapper.vm.manualLink).toBe(link);
+  });
+
   it.each([
     ['refuses the write', () => ({ clipboard: { writeText: vi.fn().mockRejectedValue(new Error('NotAllowedError')) } })],
     ['is missing (plain http)', () => ({})],

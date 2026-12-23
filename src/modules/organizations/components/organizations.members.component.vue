@@ -742,8 +742,9 @@ export default {
       if (this.copyingId) return;
       const organizationsStore = useOrganizationsStore();
       this.copyingId = invitationId;
+      const dialog = this.addDialog;
       try {
-        await this.writeLink(await organizationsStore.getEmailInvitationLink(this.organizationId, invitationId));
+        await this.writeLink(await organizationsStore.getEmailInvitationLink(this.organizationId, invitationId), dialog);
       } catch (err) {
         this.linkToast = { show: true, text: sanitizeApiError(err, 'Could not copy the link. Please try again.', 'description'), color: 'error' };
         await this.fetchInvitations();
@@ -756,15 +757,17 @@ export default {
      *       browser refuses (no clipboard on plain http, or the click is too old after the
      *       API call) show the link in a dialog instead. Never log the link.
      * @param {string} url - The invitation link
+     * @param {Object} [dialog] - The add-member dialog state when the copy started: only that one is
+     *        closed, never a dialog opened since
      * @returns {Promise<void>}
      */
-    async writeLink(url) {
+    async writeLink(url, dialog) {
       try {
         await navigator.clipboard.writeText(url);
         this.manualLink = '';
         this.linkToast = { show: true, text: 'Link copied. They will confirm their email to join.', color: 'success' };
       } catch {
-        this.addDialog.show = false;
+        if (dialog) dialog.show = false;
         this.manualLink = url;
       }
     },

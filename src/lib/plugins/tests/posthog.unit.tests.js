@@ -114,7 +114,7 @@ describe('posthog plugin', () => {
       'phc_testkey',
       expect.objectContaining({
         disable_session_recording: false,
-        session_recording: expect.objectContaining({ maskAllInputs: true }),
+        session_recording: expect.objectContaining({ maskAllInputs: true, recordBody: false }),
       }),
     );
   });
@@ -126,6 +126,8 @@ describe('posthog plugin', () => {
       name: 'https://app.example.com/signup?tab=1',
       method: 'GET',
     });
+    expect(maskCapturedNetworkRequestFn({ name: 'https://api.example.com/api/invitations/verify/TOKEN.abc' }).name).toBe('https://api.example.com/api/invitations/verify/REDACTED');
+    expect(maskCapturedNetworkRequestFn({ name: 'https://api.example.com/api/auth/verify-email/TOKEN?a=1' }).name).toBe('https://api.example.com/api/auth/verify-email/REDACTED?a=1');
     expect(maskAttributeFn('href', 'https://api.example.com/api/auth/google?inviteToken=TOKEN.abc')).toBe('https://api.example.com/api/auth/google');
     expect(maskAttributeFn('class', 'a?inviteToken=1')).toBe('a?inviteToken=1');
   });
