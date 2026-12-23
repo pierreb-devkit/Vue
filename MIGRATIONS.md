@@ -4,6 +4,12 @@ Breaking changes and upgrade notes for downstream projects.
 
 ---
 
+## analytics: page addresses cleaned the same way in every event (2026-12-23, #5038)
+
+- No action needed. `token` joins the params dropped from page addresses, and the last segment of a mail link path is replaced by `REDACTED`. The rule now covers every property of an event (error events included), so a custom property that holds such an address is cleaned too. A downstream dashboard that reads `token` from an address will no longer find it.
+
+---
+
 ## organizations: copy an invite link, and invite tokens kept out of analytics (2026-12-22, #4964)
 
 - **Copy link:** each pending email invite in the members list has a copy button, and the add-member dialog now stays open after an email invite to offer the same link (it used to close; update a downstream test that expects it closed). It calls `POST /api/organizations/:organizationId/invitations/:invitationId/link`, so it needs that API version. New store action `getEmailInvitationLink(organizationId, invitationId)`.
