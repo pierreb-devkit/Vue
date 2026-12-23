@@ -114,9 +114,20 @@ describe('posthog plugin', () => {
       'phc_testkey',
       expect.objectContaining({
         disable_session_recording: false,
-        session_recording: { maskAllInputs: true },
+        session_recording: expect.objectContaining({ maskAllInputs: true }),
       }),
     );
+  });
+
+  it('drops credential params from the page address and the links of a session recording', () => {
+    posthogPlugin.install(makeApp({ key: 'phc_testkey', sessionReplay: true }));
+    const { maskCapturedNetworkRequestFn, maskAttributeFn } = posthog.init.mock.calls.at(-1)[1].session_recording;
+    expect(maskCapturedNetworkRequestFn({ name: 'https://app.example.com/signup?inviteToken=TOKEN.abc&tab=1', method: 'GET' })).toEqual({
+      name: 'https://app.example.com/signup?tab=1',
+      method: 'GET',
+    });
+    expect(maskAttributeFn('href', 'https://api.example.com/api/auth/google?inviteToken=TOKEN.abc')).toBe('https://api.example.com/api/auth/google');
+    expect(maskAttributeFn('class', 'a?inviteToken=1')).toBe('a?inviteToken=1');
   });
 
   it('sets advanced_disable_feature_flags=true when featureFlags=false (prevents initial fetch)', () => {
@@ -208,7 +219,7 @@ describe('posthog plugin', () => {
         'phc_testkey',
         expect.objectContaining({
           disable_session_recording: false,
-          session_recording: { maskAllInputs: true },
+          session_recording: expect.objectContaining({ maskAllInputs: true }),
         }),
       );
     });

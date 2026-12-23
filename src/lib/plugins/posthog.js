@@ -2,7 +2,7 @@
  * Module dependencies.
  */
 import posthog from 'posthog-js';
-import { stripSensitiveEventUrls } from '../helpers/analytics';
+import { stripSensitiveEventUrls, stripSensitiveParams } from '../helpers/analytics';
 
 /**
  * Normalise a boolean-like value.
@@ -53,7 +53,13 @@ export default {
 
       disable_session_recording: !sessionReplayEnabled,
       ...(sessionReplayEnabled && {
-        session_recording: { maskAllInputs: true },
+        session_recording: {
+          maskAllInputs: true,
+          // `before_send` does not see inside a recording: clean the page address and the
+          // recorded links (the OAuth buttons carry the invite token) here.
+          maskCapturedNetworkRequestFn: (request) => ({ ...request, name: stripSensitiveParams(request.name) }),
+          maskAttributeFn: (name, value) => (name === 'href' ? stripSensitiveParams(value) : value),
+        },
       }),
 
       advanced_disable_feature_flags: !isEnabled(phConfig.featureFlags),

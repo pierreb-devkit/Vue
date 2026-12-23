@@ -8,7 +8,7 @@ Breaking changes and upgrade notes for downstream projects.
 
 - **Copy link:** each pending email invite in the members list has a copy button, and the add-member dialog now stays open after an email invite to offer the same link (it used to close; update a downstream test that expects it closed). It calls `POST /api/organizations/:organizationId/invitations/:invitationId/link`, so update the API first. New store action `getEmailInvitationLink(organizationId, invitationId)`.
 - **Sign-up:** the email field is read-only with a valid invite.
-- **Analytics:** `inviteToken` joins `req`, `code` and `state`: dropped from every URL sent to PostHog, web vitals metrics included. The invite email link proves the address, so ship this before or with the API update. Session replay recordings are still not cleaned: mask `inviteToken` in PostHog too if replay is on.
+- **Analytics:** `inviteToken` joins `req`, `code` and `state`: dropped from every URL sent to PostHog, web vitals metrics included. The invite email link proves the address, so ship this before or with the API update. With session replay on, the same four params are now also dropped from the recorded page address and links.
 
 ---
 
