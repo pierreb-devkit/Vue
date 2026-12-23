@@ -129,6 +129,8 @@ describe('posthog plugin', () => {
     expect(maskCapturedNetworkRequestFn({ name: 'https://api.example.com/api/invitations/verify/TOKEN.abc' }).name).toBe('https://api.example.com/api/invitations/verify/REDACTED');
     expect(maskCapturedNetworkRequestFn({ name: 'https://api.example.com/api/auth/verify-email/TOKEN?a=1' }).name).toBe('https://api.example.com/api/auth/verify-email/REDACTED?a=1');
     expect(maskAttributeFn('href', 'https://api.example.com/api/auth/google?inviteToken=TOKEN.abc')).toBe('https://api.example.com/api/auth/google');
+    expect(maskCapturedNetworkRequestFn({ name: 'https://app.example.com/reset?token=TOKEN' }).name).toBe('https://app.example.com/reset');
+    expect(maskAttributeFn('href', '/verify-email?token=TOKEN')).toBe('/verify-email');
     expect(maskAttributeFn('class', 'a?inviteToken=1')).toBe('a?inviteToken=1');
   });
 

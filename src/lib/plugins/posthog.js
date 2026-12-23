@@ -13,9 +13,6 @@ import { stripSensitiveEventUrls, stripSensitiveParams } from '../helpers/analyt
  */
 const isEnabled = (value) => value === true || value === 'true';
 
-/** API paths that end with a single-use token. */
-const TOKEN_PATH = /\/(invitations\/verify|verify-email)\/[^/?#]+/;
-
 /**
  * Plugin setup.
  */
@@ -48,7 +45,7 @@ export default {
       persistence: 'memory',
       opt_in_site_apps: false,
 
-      // Credential query params (OAuth `req`, `code`, `state`, `inviteToken`) never leave in an event URL.
+      // Link credentials (OAuth `req`, `code`, `state`, invite and account mail tokens) never leave in an event.
       before_send: stripSensitiveEventUrls,
 
       autocapture: isEnabled(phConfig.autoCapture),
@@ -64,7 +61,7 @@ export default {
           // recorded links (the OAuth buttons carry the invite token) here.
           maskCapturedNetworkRequestFn: (request) => ({
             ...request,
-            name: stripSensitiveParams(request.name)?.replace(TOKEN_PATH, '/$1/REDACTED'),
+            name: stripSensitiveParams(request.name),
           }),
           maskAttributeFn: (name, value) => (name === 'href' ? stripSensitiveParams(value) : value),
         },

@@ -97,7 +97,7 @@ describe('analytics helper', () => {
       expect(out).toBe('https://a b.com/x');
     });
 
-    it.each(['req', 'code', 'state', 'inviteToken'])('drops %s from a parseable and an unparseable url', (key) => {
+    it.each(['req', 'code', 'state', 'inviteToken', 'token'])('drops %s from a parseable and an unparseable url', (key) => {
       expect(stripSensitiveParams(`/signup?${key}=TOKEN.abc&tab=1`)).toBe('/signup?tab=1');
       expect(stripSensitiveParams(`https://a b.com/x?tab=1&${key}=TOKEN.abc`)).toBe('https://a b.com/x');
     });
@@ -128,6 +128,13 @@ describe('analytics helper', () => {
 
     it('leaves a non-path redirect value alone', () => {
       expect(stripSensitiveParams('/signin?redirect=https://evil.example&code=1')).toBe('/signin?redirect=https%3A%2F%2Fevil.example');
+    });
+
+    it('redacts the token segment of a path, alone, in a full URL and in a redirect', () => {
+      expect(stripSensitiveParams('/verify-email/TOKEN')).toBe('/verify-email/REDACTED');
+      expect(stripSensitiveParams('https://app.example.com/Verify-Email/TOKEN?tab=1#x')).toBe('https://app.example.com/Verify-Email/REDACTED?tab=1#x');
+      expect(stripSensitiveParams('/signin?redirect=%2Fverify-email%2FTOKEN')).not.toContain('TOKEN');
+      expect(stripSensitiveParams('/verify-email?tab=1')).toBe('/verify-email?tab=1');
     });
 
     it('passes a non-string through', () => {
@@ -241,6 +248,30 @@ describe('analytics helper', () => {
     it('leaves non-http urls untouched', () => {
       expect(stripSensitiveParams('mailto:a@b.com?subject=x&state=1')).toBe('mailto:a@b.com?subject=x&state=1');
       expect(stripSensitiveParams('/a?state=1&b=2')).toBe('/a?b=2');
+    });
+
+    it('cleans an address inside a longer text, encoded or not', () => {
+      const out = stripSensitiveEventUrls({
+        properties: {
+          $exception_list: [{ value: 'Failed on /reset?token=TOKEN&tab=1 then /verify-email/TOKEN now' }],
+          note: 'back to /signin?redirect=%2Freset%3Ftoken%3DTOKEN%26tab%3D1',
+        },
+      });
+      expect(out.properties.$exception_list[0].value).toBe('Failed on /reset?token=REDACTED&tab=1 then /verify-email/REDACTED now');
+      expect(out.properties.note).toBe('back to /signin?redirect=%2Freset%3Ftoken%3DREDACTED%26tab%3D1');
+    });
+
+    it('keeps values that are not addresses as they are', () => {
+      const at = new Date();
+      const properties = { token: 'phc_key', count: 2, ok: true, none: null, at, text: 'reset? token=1', list: ['a', 1] };
+      const out = stripSensitiveEventUrls({ properties: { ...properties } });
+      expect(out.properties).toEqual(properties);
+      expect(out.properties.at).toBe(at);
+    });
+
+    it('passes a recording payload through untouched', () => {
+      const $snapshot_data = [{ type: 2 }];
+      expect(stripSensitiveEventUrls({ properties: { $snapshot_data } }).properties.$snapshot_data).toBe($snapshot_data);
     });
 
     it('passes an event without properties through', () => {
