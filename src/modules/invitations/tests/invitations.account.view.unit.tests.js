@@ -321,6 +321,8 @@ describe('invitations.account.view — one-time copy-link (#3834)', () => {
     const block = wrapper.find('[data-test="invite-created-link"]');
     expect(block.exists()).toBe(true);
     expect(block.text()).toContain('signup?inviteToken=tok-9');
+    // Shown as text: session replay must not record it.
+    expect(block.classes()).toContain('ph-no-capture');
     expect(wrapper.find('[data-test="copy-invite-link"]').exists()).toBe(true);
   });
 

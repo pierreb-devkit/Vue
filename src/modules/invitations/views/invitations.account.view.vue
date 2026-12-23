@@ -107,7 +107,7 @@
               type="success"
               variant="tonal"
               density="compact"
-              class="mt-4"
+              class="mt-4 ph-no-capture"
               :class="config.vuetify.theme.rounded"
               data-test="invite-created-link"
               closable
