@@ -254,10 +254,12 @@ describe('analytics helper', () => {
       const out = stripSensitiveEventUrls({
         properties: {
           $exception_list: [{ value: 'Failed on /reset?token=TOKEN&tab=1 then /verify-email/TOKEN now' }],
+          other: 'Failed on /signin?redirect=%2Fverify-email%2FTOKEN%3Ftab%3D1 now',
           note: 'back to /signin?redirect=%2Freset%3Ftoken%3DTOKEN%26tab%3D1',
         },
       });
       expect(out.properties.$exception_list[0].value).toBe('Failed on /reset?token=REDACTED&tab=1 then /verify-email/REDACTED now');
+      expect(out.properties.other).toBe('Failed on /signin?redirect=%2Fverify-email%2FREDACTED%3Ftab%3D1 now');
       expect(out.properties.note).toBe('back to /signin?redirect=%2Freset%3Ftoken%3DREDACTED%26tab%3D1');
     });
 

@@ -32,8 +32,8 @@ const SENSITIVE_QUERY_PATTERN = new RegExp(`[?&](${SENSITIVE_QUERY_PARAMS.join('
 /** The same params inside a longer text (an error message, a stack), URL-encoded or not. */
 const SENSITIVE_QUERY_TEXT = new RegExp(`((?:[?&]|%3F|%26)(?:${SENSITIVE_QUERY_PARAMS.join('|')})(?:=|%3D))(?:(?!%26|%23)[^&#\\s"'\\\\<>])+`, 'gi');
 
-/** Page and API paths whose next segment is a one-time token. */
-const SENSITIVE_PATH = /(\/(?:verify-email|invitations\/verify)\/)[^/?#&\s"'\\<>]+/gi;
+/** Page and API paths whose next segment is a one-time token, URL-encoded or not. */
+const SENSITIVE_PATH = /((?:\/|%2F)(?:verify-email|invitations(?:\/|%2F)verify)(?:\/|%2F))(?:(?!%2F|%3F|%23|%26)[^/?#&\s"'\\<>])+/gi;
 
 const PLACEHOLDER_ORIGIN = 'https://placeholder.invalid';
 
