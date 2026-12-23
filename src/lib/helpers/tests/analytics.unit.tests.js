@@ -269,6 +269,12 @@ describe('analytics helper', () => {
       expect(out.properties.at).toBe(at);
     });
 
+    it('keeps an ordinary path that looks close to a mail link', () => {
+      const text = 'at foo (https://a.com/assets/reset/chunk-abc.js:1:2)';
+      expect(stripSensitiveEventUrls({ properties: { text } }).properties.text).toBe(text);
+      expect(stripSensitiveParams('/settings/reset/password')).toBe('/settings/reset/password');
+    });
+
     it('passes a recording payload through untouched', () => {
       const $snapshot_data = [{ type: 2 }];
       expect(stripSensitiveEventUrls({ properties: { $snapshot_data } }).properties.$snapshot_data).toBe($snapshot_data);

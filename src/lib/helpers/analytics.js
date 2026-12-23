@@ -33,7 +33,7 @@ const SENSITIVE_QUERY_PATTERN = new RegExp(`[?&](${SENSITIVE_QUERY_PARAMS.join('
 const SENSITIVE_QUERY_TEXT = new RegExp(`((?:[?&]|%3F|%26)(?:${SENSITIVE_QUERY_PARAMS.join('|')})(?:=|%3D))(?:(?!%26|%23)[^&#\\s"'\\\\<>])+`, 'gi');
 
 /** Page and API paths whose next segment is a one-time token. */
-const SENSITIVE_PATH = /(\/(?:verify-email|reset|invitations\/verify|unsubscribe)\/)[^/?#&\s"'\\<>]+/gi;
+const SENSITIVE_PATH = /(\/(?:verify-email|invitations\/verify)\/)[^/?#&\s"'\\<>]+/gi;
 
 const PLACEHOLDER_ORIGIN = 'https://placeholder.invalid';
 
@@ -110,7 +110,7 @@ function cleanValue(value, name) {
   const clean = {};
   Object.entries(value).forEach(([key, item]) => {
     const cleanKey = cleanText(key);
-    // A recording is cleaned while it is captured (`session_recording` in the PostHog plugin).
+    // Too late to clean a recording here: its addresses and links are masked while it is captured (PostHog plugin).
     const next = key === '$snapshot_data' ? item : cleanValue(item, key);
     clean[cleanKey] = Array.isArray(clean[cleanKey]) && Array.isArray(next) ? [...clean[cleanKey], ...next] : next;
   });
@@ -154,7 +154,8 @@ function capturePageview(to) {
 function identify(distinctId, properties = {}) {
   if (!isPosthogReady()) return;
   if (!distinctId) return;
-  posthog.identify(distinctId, properties);
+  // Also sent with the feature-flag requests, which `before_send` does not see.
+  posthog.identify(distinctId, cleanValue(properties));
 }
 
 /**

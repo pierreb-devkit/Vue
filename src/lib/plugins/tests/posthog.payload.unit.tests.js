@@ -8,14 +8,16 @@ import { gunzipSync } from 'node:zlib';
 const sent = [];
 
 /**
- * @desc Read a request body as text (the SDK sends JSON, or gzip).
+ * @desc Read a request body as text (the SDK sends JSON, gzip or base64).
  * @param {*} body - Body given to `fetch`.
  * @returns {Promise<string>} The text.
  */
 const readBody = async (body) => {
-  if (!body || typeof body === 'string') return body || '';
+  if (!body) return '';
   const bytes = Buffer.from(body.arrayBuffer ? await body.arrayBuffer() : body);
-  return bytes[0] === 0x1f && bytes[1] === 0x8b ? gunzipSync(bytes).toString() : bytes.toString();
+  if (bytes[0] === 0x1f && bytes[1] === 0x8b) return gunzipSync(bytes).toString();
+  const text = decodeURIComponent(bytes.toString().replace(/^data=/, ''));
+  return text.startsWith('{') ? text : Buffer.from(text, 'base64').toString();
 };
 
 describe('events sent by the PostHog SDK', () => {
@@ -36,18 +38,21 @@ describe('events sent by the PostHog SDK', () => {
     vi.resetModules();
     const { default: posthog } = await import('posthog-js');
     const { default: posthogPlugin } = await import('../posthog');
+    const { identify } = await import('../../helpers/analytics');
     const init = posthog.init.bind(posthog);
     // The SDK drops events from a test browser, and batches the others.
     vi.spyOn(posthog, 'init').mockImplementation((key, options) => init(key, { ...options, opt_out_useragent_filter: true, request_batching: false, disable_external_dependency_loading: true }));
-    const analytics = { posthog: { key: 'phc_test', host: 'https://ph.example.com', autoCapture: true, capturePageleave: true } };
+    const analytics = { posthog: { key: 'phc_test', host: 'https://ph.example.com', autoCapture: true, capturePageleave: true, featureFlags: true } };
     posthogPlugin.install({ config: { globalProperties: { config: { analytics } } } });
 
     posthog.opt_in_capturing();
     posthog.capture('$pageview', { $current_url: '/verify-email/SECRET' });
-    posthog.identify('user-1', { plan: 'free' });
-    posthog.setPersonProperties({ from: '/reset?token=SECRET' });
+    identify('user-1', { plan: 'free', from: '/reset?token=SECRET' });
+    posthog.setPersonProperties({ plan: 'pro' });
     posthog.capture('$exception', { $exception_message: 'No match for /reset?token=SECRET', route: { path: '/verify-email/SECRET' } });
     posthog.captureException(new Error('No match for /verify-email?token=SECRET'));
+    posthog.reloadFeatureFlags();
+    await vi.waitFor(() => expect(sent.some((request) => request.includes('/flags/') && request.includes('$initial_current_url'))).toBe(true));
     window.dispatchEvent(new Event('pagehide'));
     await vi.waitFor(() => expect(sent.join()).toContain('$pageleave'));
   });
