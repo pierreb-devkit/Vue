@@ -24,22 +24,31 @@ function capture(event, properties = {}) {
 
 /**
  * Query params that carry a credential or a one-time secret (an OAuth signed
- * request, authorization code or state, an invite token). They never reach analytics.
+ * request, authorization code or state, an invite or account mail token). They never reach analytics.
  */
-const SENSITIVE_QUERY_PARAMS = ['req', 'code', 'state', 'inviteToken'];
+const SENSITIVE_QUERY_PARAMS = ['req', 'code', 'state', 'inviteToken', 'token'];
 const SENSITIVE_QUERY_PATTERN = new RegExp(`[?&](${SENSITIVE_QUERY_PARAMS.join('|')})=`);
+
+/** The same params inside a longer text (an error message, a stack), URL-encoded or not. */
+const SENSITIVE_QUERY_TEXT = new RegExp(`((?:[?&]|%3F|%26)(?:${SENSITIVE_QUERY_PARAMS.join('|')})(?:=|%3D))(?:(?!%26|%23)[^&#\\s"'\\\\<>])+`, 'gi');
+
+/** Page and API paths whose next segment is a one-time token, URL-encoded or not. */
+const SENSITIVE_PATH = /((?:\/|%2F)(?:verify-email|invitations(?:\/|%2F)verify)(?:\/|%2F))(?:(?!%2F|%3F|%23|%26)[^/?#&\s"'\\<>])+/gi;
 
 const PLACEHOLDER_ORIGIN = 'https://placeholder.invalid';
 
 /**
- * @desc Drop the sensitive query params from a route path or a full URL,
+ * @desc Drop the sensitive query params from a route path or a full URL and
+ * redact the token segment of a sensitive path,
  * including inside a `redirect` param that carries another path (the sign-in
  * round trip). A full URL keeps its origin.
- * @param {string} value - Route path or URL, with its query and hash.
+ * @param {string} input - Route path or URL, with its query and hash.
  * @returns {string} The same path or URL without the sensitive params.
  */
-function stripSensitiveParams(value) {
-  if (typeof value !== 'string' || !value.includes('?')) return value;
+function stripSensitiveParams(input) {
+  if (typeof input !== 'string') return input;
+  const value = input.replace(SENSITIVE_PATH, '$1REDACTED');
+  if (!value.includes('?')) return value;
   let url;
   try {
     url = new URL(value, PLACEHOLDER_ORIGIN);
@@ -71,51 +80,54 @@ function stripSensitiveParams(value) {
 }
 
 /**
- * Event properties the PostHog SDK fills with the page URL or the referrer.
+ * @desc Clean one text: a whole address loses its sensitive params; an address
+ * inside a longer text gets their values redacted.
+ * @param {string} text - Any string an event carries.
+ * @returns {string} The text without credentials.
  */
-const URL_PROPERTIES = ['$current_url', '$session_entry_url', '$referrer', '$session_entry_referrer', '$initial_current_url', '$initial_referrer', '$external_click_url'];
+function cleanText(text) {
+  const value = /^(?:https?:\/\/|\/)\S*$/i.test(text) ? stripSensitiveParams(text) : text;
+  return value.replace(SENSITIVE_QUERY_TEXT, '$1REDACTED').replace(SENSITIVE_PATH, '$1REDACTED');
+}
 
 /**
- * @desc PostHog `before_send` hook: strips the sensitive query params from
- * every URL an event carries (autocapture, pageleave and `$set_once` included,
- * and the clicked links' `href` in autocapture elements),
- * not only from the pageviews sent by `capturePageview`.
+ * @desc Clean every string of an event value, at any depth, object keys included
+ * (heatmap data is keyed by the page URL). Two arrays whose keys become the same are merged; for any other value the last one wins.
+ * @param {*} value - Event value.
+ * @param {string} [name] - Property name holding the value.
+ * @returns {*} A cleaned copy; anything but strings, arrays and plain objects goes through as is.
+ */
+function cleanValue(value, name) {
+  if (typeof value === 'string') {
+    // An autocapture chain holds the clicked links' href: clean each one as an address.
+    const text = name === '$elements_chain'
+      ? value.replace(/href="((?:[^"\\]|\\.)*)"/g, (_m, href) => `href="${stripSensitiveParams(href)}"`)
+      : value;
+    return cleanText(text);
+  }
+  if (Array.isArray(value)) return value.map((item) => cleanValue(item));
+  if (Object.prototype.toString.call(value) !== '[object Object]') return value;
+  const clean = {};
+  Object.entries(value).forEach(([key, item]) => {
+    const cleanKey = cleanText(key);
+    // Too late to clean a recording here: its addresses and links are masked while it is captured (PostHog plugin).
+    const next = key === '$snapshot_data' ? item : cleanValue(item, key);
+    clean[cleanKey] = Array.isArray(clean[cleanKey]) && Array.isArray(next) ? [...clean[cleanKey], ...next] : next;
+  });
+  return clean;
+}
+
+/**
+ * @desc PostHog `before_send` hook: cleans every address an event carries, whatever
+ * the property (page, referrer, first page, clicked link, web vitals, heatmap,
+ * error message and context, person properties), not only the pageviews
+ * sent by `capturePageview`.
  * @param {Object|null} event - The event about to be sent.
- * @returns {Object|null} The same event, its URLs cleaned.
+ * @returns {Object|null} The same event, its addresses cleaned.
  */
 function stripSensitiveEventUrls(event) {
-  [event?.properties, event?.$set_once, event?.properties?.$set_once].forEach((props) => {
-    if (!props) return;
-    URL_PROPERTIES.forEach((key) => {
-      if (typeof props[key] === 'string') props[key] = stripSensitiveParams(props[key]);
-    });
-    // Autocapture click events carry the clicked link's href (a sign-in link can hold `?redirect=/connect?req=…`).
-    if (Array.isArray(props.$elements)) {
-      props.$elements.forEach((el) => {
-        if (el && typeof el.attr__href === 'string') el.attr__href = stripSensitiveParams(el.attr__href);
-      });
-    }
-    // Web vitals repeat the page URL inside each metric.
-    Object.keys(props).forEach((key) => {
-      const metric = key.startsWith('$web_vitals_') ? props[key] : null;
-      ['$current_url', 'navigationURL'].forEach((urlKey) => {
-        if (typeof metric?.[urlKey] === 'string') metric[urlKey] = stripSensitiveParams(metric[urlKey]);
-      });
-    });
-    // Heatmap data is keyed by the page URL.
-    const heatmap = props.$heatmap_data;
-    if (heatmap && typeof heatmap === 'object' && !Array.isArray(heatmap)) {
-      const clean = {};
-      Object.keys(heatmap).forEach((key) => {
-        const next = stripSensitiveParams(key);
-        const value = heatmap[key];
-        clean[next] = Array.isArray(clean[next]) && Array.isArray(value) ? [...clean[next], ...value] : value;
-      });
-      props.$heatmap_data = clean;
-    }
-    if (typeof props.$elements_chain === 'string') {
-      props.$elements_chain = props.$elements_chain.replace(/href="((?:[^"\\]|\\.)*)"/g, (_m, href) => `href="${stripSensitiveParams(href)}"`);
-    }
+  ['properties', '$set', '$set_once'].forEach((key) => {
+    if (event?.[key]) event[key] = cleanValue(event[key]);
   });
   return event;
 }
