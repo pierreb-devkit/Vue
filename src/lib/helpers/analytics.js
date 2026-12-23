@@ -92,7 +92,7 @@ function cleanText(text) {
 
 /**
  * @desc Clean every string of an event value, at any depth, object keys included
- * (heatmap data is keyed by the page URL). Two keys that become the same are merged.
+ * (heatmap data is keyed by the page URL). Two arrays whose keys become the same are merged; for any other value the last one wins.
  * @param {*} value - Event value.
  * @param {string} [name] - Property name holding the value.
  * @returns {*} A cleaned copy; anything but strings, arrays and plain objects goes through as is.
