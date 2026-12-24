@@ -4,6 +4,13 @@ Breaking changes and upgrade notes for downstream projects.
 
 ---
 
+## Billing tab follows the billing module, legal pages have a title (2026-12-24, #5054)
+
+- The Billing tab of the organization settings is hidden when `modules.billing.activated` is `false`. If you override `organizations.tabs`, add `module: 'billing'` to your billing entry.
+- Each legal page sets its own document title. No action.
+
+---
+
 ## Security: Node 26.15.1 is the minimum on Node 26 (2026-12-24, #5050)
 
 Every earlier Node 26 has a critical flaw in `JSON.parse()` ([CVE-2026-143945](https://nodejs.org/en/blog/vulnerability/december-2026-json-parse-vulnerability)). Node 22 and 24 are not affected. The production image serves static files with nginx; Node runs in the build, the dev server and CI.
