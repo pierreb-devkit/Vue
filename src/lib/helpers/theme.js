@@ -291,6 +291,24 @@ export const roundedProp = (roundedClass) => {
 };
 
 /**
+ * @desc Give Vuetify the text colours of the config. Vuetify reads `on-primary`, the config writes
+ * `onPrimary`: without the first name it picks black or white by itself. The config name is kept,
+ * for the code that reads `colors.onPrimary` or `--v-theme-onPrimary`.
+ * @param {Object} [themes] - Themes from config.vuetify.theme.themes
+ * @returns {Object} the same themes, with an `on-*` colour for each `on*` one (an `on-*` already set wins)
+ */
+export const withOnColors = (themes = {}) =>
+  Object.fromEntries(
+    Object.entries(themes).map(([name, theme]) => {
+      const colors = theme.colors ?? {};
+      const onColors = Object.entries(colors)
+        .filter(([key]) => /^on[A-Z]/.test(key))
+        .map(([key, value]) => [key.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`), value]);
+      return [name, { ...theme, colors: { ...Object.fromEntries(onColors), ...colors } }];
+    }),
+  );
+
+/**
  * Exports.
  */
-export default { isDark, style, liquidGlassStyle, overlapStyle, colorModeStyle, sectionStyles, lightenColor, roundedProp };
+export default { isDark, style, liquidGlassStyle, overlapStyle, colorModeStyle, sectionStyles, lightenColor, roundedProp, withOnColors };

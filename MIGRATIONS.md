@@ -4,6 +4,22 @@ Breaking changes and upgrade notes for downstream projects.
 
 ---
 
+## theme: the text colours of the config now apply (2026-12-24, #5052)
+
+`onPrimary`, `onSecondary`, `onError`, `onSuccess`, `onBackground` and `onSurface` in `config.vuetify.theme.themes.*.colors` were ignored by Vuetify, which reads `on-primary`… and picked black or white by itself. They now apply to every filled button, chip, alert and card, and to the page text. The config names do not change, and `colors.onPrimary` or `--v-theme-onPrimary` still work.
+
+With the stack palette:
+
+- Dark theme: the text on `error` and `success` goes from white to black (contrast 3.6 to 5.8, and 3.9 to 5.3).
+- Light theme: the page text goes from black to `#1d1d1f`. Filled buttons do not change.
+
+### Action for downstream
+
+- **Check the contrast of each `on*` colour against its own background, in both themes, those you inherit from the stack included.** A project that changes `secondary` without `onSecondary` inherits white text: on a light orange or yellow, it is hard to read.
+- To go back to the choice of Vuetify for one colour, write `#000000` or `#ffffff` in the config.
+
+---
+
 ## Security: Node 26.15.1 is the minimum on Node 26 (2026-12-24, #5050)
 
 Every earlier Node 26 has a critical flaw in `JSON.parse()` ([CVE-2026-143945](https://nodejs.org/en/blog/vulnerability/december-2026-json-parse-vulnerability)). Node 22 and 24 are not affected. The production image serves static files with nginx; Node runs in the build, the dev server and CI.
