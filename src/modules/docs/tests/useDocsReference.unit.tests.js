@@ -336,9 +336,9 @@ describe('parseSpec — examples and body fields', () => {
     const create = find('POST', '/api/tasks');
     expect(create.requestExamples).toEqual([{ lang: 'json', label: '', code: '{\n  "title": "Write docs"\n}' }]);
     expect(create.bodyFields).toEqual([
-      { name: 'title', type: 'string', required: true, description: 'Title', enum: null, default: undefined },
-      { name: 'done', type: 'boolean', required: false, description: '', enum: null, default: undefined },
-      { name: 'owner', type: 'object', required: false, description: '', enum: null, default: undefined },
+      { name: 'title', type: 'string', required: true, description: 'Title', enum: null },
+      { name: 'done', type: 'boolean', required: false, description: '', enum: null },
+      { name: 'owner', type: 'object', required: false, description: '', enum: null },
     ]);
     expect(create.responses[0].examples).toEqual([]);
   });
@@ -353,12 +353,12 @@ describe('parseSpec — examples and body fields', () => {
       allOf: [{ properties: { x: { type: 'string' } } }],
       properties: { y: { type: 'number' } },
     })).toEqual([
-      { name: 'y', type: 'number', required: false, description: '', enum: null, default: undefined },
-      { name: 'x', type: 'string', required: true, description: '', enum: null, default: undefined },
+      { name: 'y', type: 'number', required: false, description: '', enum: null },
+      { name: 'x', type: 'string', required: true, description: '', enum: null },
     ]);
     expect(fields({
       allOf: [{ properties: { x: { type: 'string' } } }, { properties: { x: { type: 'number' } } }],
-    })).toEqual([{ name: 'x', type: 'number', required: false, description: '', enum: null, default: undefined }]);
+    })).toEqual([{ name: 'x', type: 'number', required: false, description: '', enum: null }]);
   });
 
   it('carries the enum and default of each body field, falsy defaults included', () => {
