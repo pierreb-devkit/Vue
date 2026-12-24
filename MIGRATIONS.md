@@ -11,11 +11,11 @@ Breaking changes and upgrade notes for downstream projects.
 With the stack palette:
 
 - Dark theme: the text on `error` and `success` goes from white to black (contrast 3.6 to 5.8, and 3.9 to 5.3).
-- Light theme: the page text goes from black to `#1d1d1f`. Filled buttons do not change.
+- Light theme: the text of the page, cards, inputs, menus and docs goes from black to `#1d1d1f`. Filled buttons do not change.
 
 ### Action for downstream
 
-- **Check the contrast of each `on*` colour against its own background, in both themes, those you inherit from the stack included.** A project that changes `secondary` without `onSecondary` inherits white text: on a light orange or yellow, it is hard to read.
+- **Check the contrast of each `on*` colour against its own background, in every theme, custom ones and colours inherited from the stack included.** A project that changes `secondary` without `onSecondary` inherits white text: on a light orange or yellow, it is hard to read.
 - To go back to the choice of Vuetify for one colour, write `#000000` or `#ffffff` in the config.
 
 ---

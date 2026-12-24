@@ -26,9 +26,11 @@ describe('vuetify plugin', () => {
     let checked = 0;
     for (const name of Object.keys(themes)) {
       const applied = vuetify.theme.themes.value[name].colors;
-      const configured = Object.entries(themes[name].colors).filter(([key]) => /^on[A-Z]/.test(key));
+      const colors = themes[name].colors ?? {};
+      const configured = Object.entries(colors).filter(([key]) => /^on[A-Z]/.test(key));
       for (const [key, value] of configured) {
-        expect(applied[key.replace(/^on([A-Z])/, (_, letter) => `on-${letter.toLowerCase()}`)]).toBe(value);
+        const vuetifyKey = key.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`);
+        expect(applied[vuetifyKey]).toBe(colors[vuetifyKey] ?? value);
         expect(applied[key]).toBe(value);
         checked += 1;
       }
