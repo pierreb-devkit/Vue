@@ -4,6 +4,15 @@ Breaking changes and upgrade notes for downstream projects.
 
 ---
 
+## auth: first-touch attribution on an OAuth signup (2026-12-24, #5044)
+
+- The Google and Apple buttons of the sign-in and sign-up pages add `?attribution=` (the record already kept in `sessionStorage`, when there is one). Capture rules do not change: no PostHog key, no record, no param.
+- The stored first page and referrer lose the params analytics already drops (`req`, `state`…, also inside `redirect`), for an email signup too.
+- **Order:** ship the API side first (Devkit Node #4490). An older API ignores the param but writes it in its request log.
+- A downstream sign-in page with its own OAuth button: build its address with `oauthStartUrl(provider, inviteToken)` from `src/modules/auth/lib/oauthStart.js`.
+
+---
+
 ## web server log: page addresses without their query part (2026-12-23, #5040)
 
 - Using the stack `nginx.example.conf`: no action. The access log keeps nginx's usual line, but the address and the referrer stop at `?`, and the segment after `/verify-email/` or `/invitations/verify/` is `REDACTED`. A tool that reads query params from this log no longer finds them.

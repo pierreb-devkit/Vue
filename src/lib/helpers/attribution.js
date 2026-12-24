@@ -4,11 +4,17 @@
  * Write-once first-touch attribution capture (issue #4520).
  *
  * Captures referrer / landing path / UTM params from the very first page a
- * visitor lands on, so signup() can send them along with the payload. Uses
+ * visitor lands on, so signup() can send them along with the payload, and an
+ * OAuth sign-in can send them in its start address. Uses
  * sessionStorage ONLY — never cookies, never localStorage, no persistent
  * identifier. First-touch wins: once a record exists for the session, later
  * navigations never overwrite it.
  */
+
+/**
+ * Module dependencies.
+ */
+import { stripSensitiveParams as stripOneTimeValues } from './analytics';
 
 /** sessionStorage key used to persist the first-touch attribution record. */
 export const ATTRIBUTION_SS_KEY = 'attribution_v1';
@@ -85,6 +91,8 @@ const SENSITIVE_QUERY_KEY_PATTERN = /token|secret|password|code|key/i;
 /**
  * @desc Rebuild a search string with credential-carrying params removed, so a landing
  * URL like `/signup?inviteToken=...` never duplicates the token into stored attribution.
+ * The one-time values analytics never receives (`req`, `state`…, also inside `redirect`)
+ * are dropped by `stripOneTimeValues` on the whole address.
  * @param {string} search - `window.location.search` value.
  * @returns {string} Sanitized search string ('' or '?...').
  */
@@ -108,7 +116,7 @@ function stripSensitiveParams(search) {
 function sanitizeReferrer(referrer) {
   try {
     const url = new URL(referrer);
-    return trimAndCap(`${url.origin}${url.pathname}${stripSensitiveParams(url.search)}`, URL_FIELD_MAX_LENGTH);
+    return trimAndCap(stripOneTimeValues(`${url.origin}${url.pathname}${stripSensitiveParams(url.search)}`), URL_FIELD_MAX_LENGTH);
   } catch {
     return undefined;
   }
@@ -127,7 +135,7 @@ function buildAttribution() {
     if (capped) record.referrer = capped;
   }
 
-  const landingPath = trimAndCap(`${window.location.pathname}${stripSensitiveParams(window.location.search)}`, URL_FIELD_MAX_LENGTH);
+  const landingPath = trimAndCap(stripOneTimeValues(`${window.location.pathname}${stripSensitiveParams(window.location.search)}`), URL_FIELD_MAX_LENGTH);
   if (landingPath) record.landingPath = landingPath;
 
   const params = new URLSearchParams(window.location.search);

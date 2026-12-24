@@ -12,7 +12,7 @@
       <div v-if="serverConfig?.sign?.in !== false" class="d-flex flex-column ga-3 mb-6">
         <v-btn
           variant="flat"
-          :href="serverConfig?.oAuth?.google ? `${oAuth}/google` : undefined"
+          :href="serverConfig?.oAuth?.google ? oauthStartUrl('google') : undefined"
           :disabled="!serverConfig?.oAuth?.google"
           :class="config.vuetify.theme.rounded"
           class="text-none text-body-medium text-white"
@@ -25,7 +25,7 @@
         </v-btn>
         <v-btn
           variant="flat"
-          :href="serverConfig?.oAuth?.apple ? `${oAuth}/apple` : undefined"
+          :href="serverConfig?.oAuth?.apple ? oauthStartUrl('apple') : undefined"
           :disabled="!serverConfig?.oAuth?.apple"
           :class="config.vuetify.theme.rounded"
           class="text-none text-body-medium text-white"
@@ -106,9 +106,10 @@
  */
 import { useTheme } from 'vuetify';
 import { required, email } from '../../../lib/helpers/rules';
-import config, { apiBase } from '../../../lib/services/config';
+import config from '../../../lib/services/config';
 import { useAuthStore } from '../stores/auth.store';
 import { usePageHead } from '../../../lib/composables/usePageHead';
+import { oauthStartUrl } from '../lib/oauthStart';
 import { isSafeRedirect, savePostAuthRedirect, clearPostAuthRedirect, resolvePostAuthRedirect, withRedirectQuery } from '../lib/postAuthRedirect';
 /**
  * Component definition.
@@ -135,7 +136,6 @@ export default {
       password: '',
       showPassword: false,
       lockoutTimer: null,
-      oAuth: `${apiBase()}/${config.api.endPoints.auth}`,
       rules: {
         required: required(),
         mail: email(),
@@ -210,6 +210,7 @@ export default {
     if (this.lockoutTimer) clearInterval(this.lockoutTimer);
   },
   methods: {
+    oauthStartUrl,
     async validate() {
       const form = await this.$refs.form.validate();
       if (form.valid) {
