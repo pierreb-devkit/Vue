@@ -29,7 +29,7 @@
       <div v-if="signupStep === 'form' && serverConfig?.sign?.up !== false" class="d-flex flex-column ga-3 mb-6">
         <v-btn
           variant="flat"
-          :href="serverConfig?.oAuth?.google ? oAuthUrl('google') : undefined"
+          :href="serverConfig?.oAuth?.google ? oauthStartUrl('google', inviteToken) : undefined"
           :disabled="!serverConfig?.oAuth?.google"
           :class="config.vuetify.theme.rounded"
           class="text-none text-body-medium text-white"
@@ -42,7 +42,7 @@
         </v-btn>
         <v-btn
           variant="flat"
-          :href="serverConfig?.oAuth?.apple ? oAuthUrl('apple') : undefined"
+          :href="serverConfig?.oAuth?.apple ? oauthStartUrl('apple', inviteToken) : undefined"
           :disabled="!serverConfig?.oAuth?.apple"
           :class="config.vuetify.theme.rounded"
           class="text-none text-body-medium text-white"
@@ -171,9 +171,10 @@
  */
 import { useTheme } from 'vuetify';
 import { required, email } from '../../../lib/helpers/rules';
-import config, { apiBase } from '../../../lib/services/config';
+import config from '../../../lib/services/config';
 import { useAuthStore, deduceNamesFromEmail } from '../stores/auth.store';
 import { usePageHead } from '../../../lib/composables/usePageHead';
+import { oauthStartUrl } from '../lib/oauthStart';
 import { isSafeRedirect, savePostAuthRedirect, clearPostAuthRedirect, resolvePostAuthRedirect, withRedirectQuery } from '../lib/postAuthRedirect';
 import { useSignupSteps } from '../../../lib/composables/useSignupSteps';
 import { sanitizeApiError } from '../../../lib/helpers/apiError';
@@ -216,7 +217,6 @@ export default {
       password: '',
       signupError: null,
       showPassword: false,
-      oAuth: `${apiBase()}/${config.api.endPoints.auth}`,
       rules: {
         required: required(),
         mail: email(),
@@ -319,15 +319,7 @@ export default {
     }
   },
   methods: {
-    /**
-     * @desc Sign-up URL of an OAuth provider. Carries the invite token of the link the
-     * person came from, so they join the organization that invited them.
-     * @param {string} provider - 'google' or 'apple'
-     * @returns {string}
-     */
-    oAuthUrl(provider) {
-      return `${this.oAuth}/${provider}${this.inviteToken ? `?inviteToken=${encodeURIComponent(this.inviteToken)}` : ''}`;
-    },
+    oauthStartUrl,
     /**
      * @desc Navigate to the post-auth destination. Prefers the live `?redirect=`
      * query (same-tab form submit) and falls back to the persisted record — the

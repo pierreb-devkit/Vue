@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { mount, flushPromises } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import { createVuetify } from 'vuetify';
+import { ATTRIBUTION_SS_KEY } from '../../../lib/helpers/attribution';
 
 const signinMock = vi.hoisted(() => vi.fn());
 const clearLockoutMock = vi.hoisted(() => vi.fn());
@@ -122,6 +123,25 @@ describe('auth.signin.view', () => {
       await flushPromises();
 
       expect(wrapper.text()).not.toContain('Sign in is currently disabled');
+    });
+  });
+
+  describe('OAuth buttons', () => {
+    it.each([
+      ['carry the first-touch attribution of the session', { landingPath: '/connect', referrer: 'https://news.example.com/' }],
+      ['stay bare without one', null],
+    ])('%s', async (_label, attribution) => {
+      sessionStorage.clear();
+      if (attribution) sessionStorage.setItem(ATTRIBUTION_SS_KEY, JSON.stringify(attribution));
+      const wrapper = mountView();
+      await flushPromises();
+      wrapper.vm.serverConfig = { sign: { in: true, up: true }, oAuth: { google: true, apple: true } };
+      await flushPromises();
+      sessionStorage.clear();
+
+      const urls = wrapper.findAll('a[href*="/auth/"]').map((a) => new URL(a.attributes('href')));
+      expect(urls.map((u) => u.pathname.split('/').pop())).toEqual(['google', 'apple']);
+      urls.forEach((u) => expect(JSON.parse(u.searchParams.get('attribution'))).toEqual(attribution));
     });
   });
 
