@@ -5,7 +5,6 @@ import * as components from 'vuetify/components';
 import * as directives from 'vuetify/directives';
 import { createHead } from '@unhead/vue/client';
 import { renderSSRHead } from '@unhead/vue/server';
-import { buildPageHead } from '../../../lib/composables/usePageHead';
 let currentRouteParams = { slug: 'terms' };
 vi.mock('vue-router', () => ({ useRoute: () => ({ params: currentRouteParams }) }));
 
@@ -55,6 +54,6 @@ describe('legal.page.view', () => {
     mountView('terms', {}, head);
     await flushPromises();
     const { headTags } = await renderSSRHead(head);
-    expect(headTags).toContain(`<title>${buildPageHead({ title: 'Terms of Service' }).title}</title>`);
+    expect(headTags).toContain('<title>Terms of Service');
   });
 });
