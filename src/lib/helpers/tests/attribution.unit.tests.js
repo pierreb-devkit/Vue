@@ -68,6 +68,7 @@ describe('attribution helper', () => {
       ['/cli', '?port=5000&state=SECRET', '/cli?port=5000'],
       ['/signin', `?redirect=${encodeURIComponent('/connect?req=signed.jwt')}`, '/signin?redirect=%2Fconnect'],
       ['/verify-email/SECRET', '', '/verify-email/REDACTED'],
+      ['//pricing', '?state=SECRET', '//pricing'],
     ])('keeps %s as the first page without its one-time values', (pathname, search, landingPath) => {
       mockLocation({ pathname, search });
       captureFirstTouch();

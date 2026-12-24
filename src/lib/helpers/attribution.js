@@ -135,7 +135,9 @@ function buildAttribution() {
     if (capped) record.referrer = capped;
   }
 
-  const landingPath = trimAndCap(stripOneTimeValues(`${window.location.pathname}${stripSensitiveParams(window.location.search)}`), URL_FIELD_MAX_LENGTH);
+  // Cleaned with its origin: a path that starts with `//` alone would read as a host.
+  const { origin, pathname, search } = window.location;
+  const landingPath = trimAndCap(stripOneTimeValues(`${origin}${pathname}${stripSensitiveParams(search)}`).slice(origin.length), URL_FIELD_MAX_LENGTH);
   if (landingPath) record.landingPath = landingPath;
 
   const params = new URLSearchParams(window.location.search);

@@ -8,7 +8,7 @@ Breaking changes and upgrade notes for downstream projects.
 
 - The Google and Apple buttons of the sign-in and sign-up pages add `?attribution=` (the record already kept in `sessionStorage`, when there is one). Capture rules do not change: no PostHog key, no record, no param.
 - The stored first page and referrer lose the params analytics already drops (`req`, `state`…, also inside `redirect`), for an email signup too.
-- **Order:** ship the API side first (Devkit Node #4490). An older API ignores the param but writes it in its request log.
+- **Order:** deploy the API side first (Devkit Node #4490). An older API ignores the param but writes it in its request log.
 - A downstream sign-in page with its own OAuth button: build its address with `oauthStartUrl(provider, inviteToken)` from `src/modules/auth/lib/oauthStart.js`.
 
 ---
