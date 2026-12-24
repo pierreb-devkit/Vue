@@ -13,6 +13,17 @@ Breaking changes and upgrade notes for downstream projects.
 
 ---
 
+## Security: Node 26.15.1 is the minimum on Node 26 (2026-12-24, #5050)
+
+Every earlier Node 26 has a critical flaw in `JSON.parse()` ([CVE-2026-143945](https://nodejs.org/en/blog/vulnerability/december-2026-json-parse-vulnerability)). Node 22 and 24 are not affected. The production image serves static files with nginx; Node runs in the build, the dev server and CI.
+
+- `.nvmrc` is now `26.15.1`, `Dockerfile` and `Dockerfile.dev` pin that image by digest, and `engines.node` leaves out the affected versions.
+- **`.nvmrc` must hold the full version, `26.15.1`.** A bare `26` can resolve to an older version already on the CI runner.
+- Take `.nvmrc` first if your CI also installs the Node API: its next version refuses an older Node 26.
+- The digest does not move by itself: the next Node update changes `.nvmrc` and both Dockerfiles together.
+
+---
+
 ## web server log: page addresses without their query part (2026-12-23, #5040)
 
 - Using the stack `nginx.example.conf`: no action. The access log keeps nginx's usual line, but the address and the referrer stop at `?`, and the segment after `/verify-email/` or `/invitations/verify/` is `REDACTED`. A tool that reads query params from this log no longer finds them.

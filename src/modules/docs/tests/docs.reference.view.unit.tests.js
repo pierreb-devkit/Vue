@@ -182,11 +182,12 @@ describe('docs.reference.view', () => {
   };
 
   /**
-   * Mount with the example spec and open every endpoint panel (panel text renders lazily).
+   * Mount with a spec and open every endpoint panel (panel text renders lazily).
+   * @param {Object} [specData] - The spec to render.
    * @returns {Promise<import('@vue/test-utils').VueWrapper>}
    */
-  const mountOpen = async () => {
-    const wrapper = mountReference({ specData: exampleSpec });
+  const mountOpen = async (specData = exampleSpec) => {
+    const wrapper = mountReference({ specData });
     await flushPromises();
     for (const title of wrapper.findAll('.v-expansion-panel-title')) {
       await title.trigger('click');
@@ -215,6 +216,48 @@ describe('docs.reference.view', () => {
     expect(remove.find('[data-test="docs-reference-request-example"]').exists()).toBe(false);
     expect(remove.find('[data-test="docs-reference-response-example"]').exists()).toBe(false);
     expect(remove.find('[data-test="docs-reference-body"]').exists()).toBe(false);
+  });
+
+  it('shows allowed values and defaults in both tables, and only the description when the spec has neither', async () => {
+    const schemas = {
+      status: { type: 'string', description: 'Status', enum: ['open', 'done', ''], default: 'open' },
+      done: { type: 'boolean', description: 'Done', default: false },
+      rank: { type: 'integer', description: 'Rank', default: 0 },
+      note: { type: 'string', description: 'Note', default: '' },
+      owner: { type: 'string', description: 'Owner', default: null },
+      tags: { type: 'array', description: 'Tags', default: ['a', 'b'] },
+      sort: { type: 'object', description: 'Sort', enum: [{ by: 'name' }, null], default: { by: 'name' } },
+      empty: { type: 'string', description: 'Empty', enum: [] },
+      title: { type: 'string', description: 'Title' },
+    };
+    const wrapper = await mountOpen({
+      paths: {
+        '/api/items': {
+          post: {
+            parameters: Object.entries(schemas).map(([name, { description, ...schema }]) => ({ name, in: 'query', description, schema })),
+            requestBody: { content: { 'application/json': { schema: { type: 'object', properties: schemas } } } },
+            responses: {},
+          },
+        },
+      },
+    });
+    for (const table of ['docs-reference-params', 'docs-reference-body']) {
+      const cells = wrapper.findAll(`[data-test="${table}"] tbody tr`).map((row) => {
+        const cell = row.findAll('td').at(-1);
+        return [cell.element.firstChild.textContent.trim(), ...cell.findAll('div').map((line) => line.text())];
+      });
+      expect(cells).toEqual([
+        ['Status', 'Allowed: open, done, ""', 'Default: open'],
+        ['Done', 'Default: false'],
+        ['Rank', 'Default: 0'],
+        ['Note', 'Default: ""'],
+        ['Owner', 'Default: null'],
+        ['Tags', 'Default: ["a","b"]'],
+        ['Sort', 'Allowed: {"by":"name"}, null', 'Default: {"by":"name"}'],
+        ['Empty'],
+        ['Title'],
+      ]);
+    }
   });
 
   it('shows the empty state when the spec is unavailable', async () => {

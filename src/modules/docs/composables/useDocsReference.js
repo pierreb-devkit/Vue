@@ -16,31 +16,6 @@ const HTTP_METHODS = ['get', 'post', 'put', 'patch', 'delete', 'options', 'head'
 const EMPTY = { info: {}, groups: [], notFound: true };
 
 /**
- * Normalize an OpenAPI `parameters` array into a flat, render-ready list.
- * Resolves the (commonly inlined) schema's type/enum/default so the view can
- * render a compact param row without reaching into nested objects.
- * @param {Array} [parameters] - Raw OpenAPI parameter objects.
- * @returns {Array<{ name: string, in: string, required: boolean, description: string, type: string, enum: Array|null, default: * }>}
- */
-const normalizeParameters = (parameters) => {
-  if (!Array.isArray(parameters)) return [];
-  return parameters
-    .filter((p) => p && typeof p === 'object' && p.name)
-    .map((p) => {
-      const schema = p.schema && typeof p.schema === 'object' ? p.schema : {};
-      return {
-        name: String(p.name),
-        in: p.in || 'query',
-        required: Boolean(p.required),
-        description: p.description || '',
-        type: schema.type || (schema.$ref ? 'object' : ''),
-        enum: Array.isArray(schema.enum) ? schema.enum : null,
-        default: schema.default,
-      };
-    });
-};
-
-/**
  * Follow a local `$ref` (`#/components/...`) inside the spec until a plain
  * object is reached. The served spec is merged, not dereferenced, so request
  * bodies, responses and schemas commonly arrive as references. Unknown,
@@ -62,6 +37,41 @@ const resolveRef = (spec, node) => {
   }
   return current && typeof current === 'object' ? current : null;
 };
+
+/**
+ * The allowed values of a schema: its own `enum`, or the one of its `items` when
+ * the schema is a list.
+ * @param {Object} spec - The whole spec (for `$ref` items).
+ * @param {Object} schema - A resolved schema.
+ * @returns {Array|null} The allowed values, or `null` when the schema has none.
+ */
+const allowedValues = (spec, schema) => {
+  const values = schema.enum ?? resolveRef(spec, schema.items)?.enum;
+  return Array.isArray(values) ? values : null;
+};
+
+/**
+ * Normalize a list of resolved OpenAPI parameters into flat, render-ready rows.
+ * Resolves each schema's type/enum/default so the view can render a compact
+ * param row without reaching into nested objects.
+ * @param {Object} spec - The whole spec (for `$ref` schemas).
+ * @param {Array} parameters - OpenAPI parameter objects.
+ * @returns {Array<{ name: string, in: string, required: boolean, description: string, type: string, enum: Array|null, default: * }>}
+ */
+const normalizeParameters = (spec, parameters) => parameters
+  .filter((p) => p.name)
+  .map((p) => {
+    const schema = resolveRef(spec, p.schema) || {};
+    return {
+      name: String(p.name),
+      in: p.in || 'query',
+      required: Boolean(p.required),
+      description: p.description || '',
+      type: schema.type || (p.schema?.$ref ? 'object' : ''),
+      enum: allowedValues(spec, schema),
+      default: schema.default,
+    };
+  });
 
 /**
  * Turn a media type's `example` / `examples` into code-block rows.
@@ -90,7 +100,7 @@ const normalizeExamples = (spec, content) => {
  * Resolves the schema `$ref` and merges the properties of an `allOf`.
  * @param {Object} spec - The whole spec (for `$ref` schemas).
  * @param {Object} [content] - The request body's `content` map.
- * @returns {Array<{ name: string, type: string, required: boolean, description: string }>}
+ * @returns {Array<{ name: string, type: string, required: boolean, description: string, enum: Array|null, default: * }>}
  */
 const normalizeBodyFields = (spec, content) => {
   const media = content && typeof content === 'object' ? Object.values(content)[0] : null;
@@ -107,6 +117,8 @@ const normalizeBodyFields = (spec, content) => {
         type: field.type || (prop?.$ref ? 'object' : ''),
         required: required.has(name),
         description: field.description || '',
+        enum: allowedValues(spec, field),
+        default: field.default,
       };
     });
 };
@@ -181,7 +193,9 @@ const flattenPathItem = (path, pathItem, spec) => {
   const globalSecurity = Array.isArray(spec.security) ? spec.security : undefined;
   if (!pathItem || typeof pathItem !== 'object') return [];
   // Path-level parameters apply to every operation under the path.
-  const sharedParams = Array.isArray(pathItem.parameters) ? pathItem.parameters : [];
+  // A shared parameter is a `$ref`: resolve it first, its name and place decide the merge.
+  const resolveAll = (params) => (Array.isArray(params) ? params.map((p) => resolveRef(spec, p)).filter(Boolean) : []);
+  const sharedParams = resolveAll(pathItem.parameters);
   return HTTP_METHODS
     .filter((method) => pathItem[method] && typeof pathItem[method] === 'object')
     .map((method) => {
@@ -197,7 +211,7 @@ const flattenPathItem = (path, pathItem, spec) => {
         description: op.description || '',
         deprecated: Boolean(op.deprecated),
         secured: isSecured(op, globalSecurity),
-        parameters: normalizeParameters(mergeParameters(sharedParams, op.parameters || [])),
+        parameters: normalizeParameters(spec, mergeParameters(sharedParams, resolveAll(op.parameters))),
         responses: normalizeResponses(spec, op.responses),
         hasRequestBody: hasRequestBody(op),
         bodyFields: normalizeBodyFields(spec, bodyContent),

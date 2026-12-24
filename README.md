@@ -39,7 +39,7 @@ Designed to be cloned into downstream projects and kept up-to-date via `git merg
 ## :pushpin: Prerequisites
 
 - Git - [Download & Install Git](https://git-scm.com/downloads)
-- Node.js (22.x or 24.x) - [Download & Install Node.js](https://nodejs.org/en/download/)
+- Node.js (22.x, 24.x, or 26.15.1 and later) - [Download & Install Node.js](https://nodejs.org/en/download/)
   - Recommended: Use [nvm](https://github.com/nvm-sh/nvm) for Node version management
 
 ## :boom: Installation
