@@ -9,7 +9,8 @@ Breaking changes and upgrade notes for downstream projects.
 Every earlier Node 26 has a critical flaw in `JSON.parse()` ([CVE-2026-143945](https://nodejs.org/en/blog/vulnerability/december-2026-json-parse-vulnerability)). Node 22 and 24 are not affected. The production image serves static files with nginx; Node runs in the build, the dev server and CI.
 
 - `.nvmrc` is now `26.15.1`, `Dockerfile` and `Dockerfile.dev` pin that image by digest, and `engines.node` leaves out the affected versions.
-- Take `.nvmrc` first if your CI also installs the Node API: its next version refuses an older Node 26. A bare `26` can resolve to an older version already on the CI runner.
+- **`.nvmrc` must hold the full version, `26.15.1`.** A bare `26` can resolve to an older version already on the CI runner.
+- Take `.nvmrc` first if your CI also installs the Node API: its next version refuses an older Node 26.
 - The digest does not move by itself: the next Node update changes `.nvmrc` and both Dockerfiles together.
 
 ---
