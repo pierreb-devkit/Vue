@@ -147,6 +147,56 @@ describe('parseSpec', () => {
     expect(params[0].required).toBe(true);
   });
 
+  it('resolves a shared parameter and a shared schema, and lets the operation override it', () => {
+    const { parameters } = parseSpec({
+      components: {
+        parameters: {
+          Id: { name: 'id', in: 'path', required: true, description: 'Shared', schema: { type: 'string' } },
+          Sort: { name: 'sort', in: 'query', schema: { $ref: '#/components/schemas/Sort' } },
+        },
+        schemas: { Sort: { type: 'string', enum: ['asc', 'desc'], default: 'asc' } },
+      },
+      paths: {
+        '/api/items/{id}': {
+          parameters: [{ $ref: '#/components/parameters/Id' }, { $ref: '#/components/parameters/Sort' }],
+          get: {
+            parameters: [
+              { name: 'id', in: 'path', required: true, description: 'Own', schema: { type: 'string' } },
+              { $ref: '#/components/parameters/Gone' },
+              { name: 'lost', in: 'query', schema: { $ref: '#/components/schemas/Gone' } },
+            ],
+            responses: {},
+          },
+        },
+      },
+    }).groups[0].endpoints[0];
+    expect(parameters).toEqual([
+      { name: 'sort', in: 'query', required: false, description: '', type: 'string', enum: ['asc', 'desc'], default: 'asc' },
+      { name: 'id', in: 'path', required: true, description: 'Own', type: 'string', enum: null },
+      { name: 'lost', in: 'query', required: false, description: '', type: 'object', enum: null },
+    ]);
+  });
+
+  it('reads the allowed values of a list from its items, in parameters and body fields', () => {
+    const { parameters, bodyFields } = parseSpec({
+      components: { schemas: { Tag: { type: 'string', enum: ['a', 'b'] } } },
+      paths: {
+        '/api/items': {
+          post: {
+            parameters: [{ name: 'tags', in: 'query', schema: { type: 'array', items: { $ref: '#/components/schemas/Tag' } } }],
+            requestBody: { content: { 'application/json': { schema: { properties: {
+              levels: { type: 'array', items: { type: 'integer', enum: [1, 2] } },
+              names: { type: 'array', items: { type: 'string' } },
+            } } } } },
+            responses: {},
+          },
+        },
+      },
+    }).groups[0].endpoints[0];
+    expect(parameters[0]).toMatchObject({ type: 'array', enum: ['a', 'b'] });
+    expect(bodyFields.map((f) => [f.name, f.enum])).toEqual([['levels', [1, 2]], ['names', null]]);
+  });
+
   // Finding #4: hasRequestBody must detect $ref request bodies.
   it('detects a $ref requestBody as hasRequestBody=true', () => {
     const ref = parseSpec({
