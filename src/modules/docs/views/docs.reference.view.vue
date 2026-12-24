@@ -144,7 +144,10 @@
                           </td>
                           <td class="text-body-small text-medium-emphasis">{{ param.in }}</td>
                           <td class="text-body-small text-medium-emphasis">{{ param.type || '—' }}</td>
-                          <td class="text-body-small text-medium-emphasis">{{ param.description || '—' }}</td>
+                          <td class="text-body-small text-medium-emphasis">
+                            {{ param.description || '—' }}
+                            <div v-for="line in valueLines(param)" :key="line">{{ line }}</div>
+                          </td>
                         </tr>
                       </tbody>
                     </v-table>
@@ -168,7 +171,10 @@
                             <span v-if="field.required" class="text-error text-body-small ml-1" title="Required">*</span>
                           </td>
                           <td class="text-body-small text-medium-emphasis">{{ field.type || '—' }}</td>
-                          <td class="text-body-small text-medium-emphasis">{{ field.description || '—' }}</td>
+                          <td class="text-body-small text-medium-emphasis">
+                            {{ field.description || '—' }}
+                            <div v-for="line in valueLines(field)" :key="line">{{ line }}</div>
+                          </td>
                         </tr>
                       </tbody>
                     </v-table>
@@ -313,6 +319,24 @@ const statusColor = (status) => {
   if (code < 500) return 'warning';
   return 'error';
 };
+
+/**
+ * Print a spec value: plain text as-is, anything else (and the empty string) as JSON.
+ * @param {*} value - An enum member or a default.
+ * @returns {string} Readable text.
+ */
+const printValue = (value) => (typeof value === 'string' && value !== '' ? value : JSON.stringify(value));
+
+/**
+ * The lines under a parameter's or body field's description: its allowed values
+ * and its default. Falsy defaults (`false`, `0`, `""`, `null`) are real values.
+ * @param {{ enum: Array|null, default: * }} row - A row from the parser.
+ * @returns {string[]} One line per known fact (empty when the spec has neither).
+ */
+const valueLines = (row) => [
+  ...(row.enum?.length ? [`Allowed: ${row.enum.map(printValue).join(', ')}`] : []),
+  ...(row.default !== undefined ? [`Default: ${printValue(row.default)}`] : []),
+];
 
 /**
  * Label a card's example rows with the card title ("Request", "Response 200"),

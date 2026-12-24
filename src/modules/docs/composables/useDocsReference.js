@@ -90,7 +90,7 @@ const normalizeExamples = (spec, content) => {
  * Resolves the schema `$ref` and merges the properties of an `allOf`.
  * @param {Object} spec - The whole spec (for `$ref` schemas).
  * @param {Object} [content] - The request body's `content` map.
- * @returns {Array<{ name: string, type: string, required: boolean, description: string }>}
+ * @returns {Array<{ name: string, type: string, required: boolean, description: string, enum: Array|null, default: * }>}
  */
 const normalizeBodyFields = (spec, content) => {
   const media = content && typeof content === 'object' ? Object.values(content)[0] : null;
@@ -107,6 +107,8 @@ const normalizeBodyFields = (spec, content) => {
         type: field.type || (prop?.$ref ? 'object' : ''),
         required: required.has(name),
         description: field.description || '',
+        enum: Array.isArray(field.enum) ? field.enum : null,
+        default: field.default,
       };
     });
 };

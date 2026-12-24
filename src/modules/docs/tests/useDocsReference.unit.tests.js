@@ -336,9 +336,9 @@ describe('parseSpec — examples and body fields', () => {
     const create = find('POST', '/api/tasks');
     expect(create.requestExamples).toEqual([{ lang: 'json', label: '', code: '{\n  "title": "Write docs"\n}' }]);
     expect(create.bodyFields).toEqual([
-      { name: 'title', type: 'string', required: true, description: 'Title' },
-      { name: 'done', type: 'boolean', required: false, description: '' },
-      { name: 'owner', type: 'object', required: false, description: '' },
+      { name: 'title', type: 'string', required: true, description: 'Title', enum: null, default: undefined },
+      { name: 'done', type: 'boolean', required: false, description: '', enum: null, default: undefined },
+      { name: 'owner', type: 'object', required: false, description: '', enum: null, default: undefined },
     ]);
     expect(create.responses[0].examples).toEqual([]);
   });
@@ -353,12 +353,36 @@ describe('parseSpec — examples and body fields', () => {
       allOf: [{ properties: { x: { type: 'string' } } }],
       properties: { y: { type: 'number' } },
     })).toEqual([
-      { name: 'y', type: 'number', required: false, description: '' },
-      { name: 'x', type: 'string', required: true, description: '' },
+      { name: 'y', type: 'number', required: false, description: '', enum: null, default: undefined },
+      { name: 'x', type: 'string', required: true, description: '', enum: null, default: undefined },
     ]);
     expect(fields({
       allOf: [{ properties: { x: { type: 'string' } } }, { properties: { x: { type: 'number' } } }],
-    })).toEqual([{ name: 'x', type: 'number', required: false, description: '' }]);
+    })).toEqual([{ name: 'x', type: 'number', required: false, description: '', enum: null, default: undefined }]);
+  });
+
+  it('carries the enum and default of each body field, falsy defaults included', () => {
+    const { bodyFields } = parseSpec({
+      components: { schemas: { Status: { type: 'string', enum: ['open', 'done'], default: 'open' } } },
+      paths: { '/a': { post: { responses: {}, requestBody: { content: { 'application/json': { schema: { properties: {
+        status: { $ref: '#/components/schemas/Status' },
+        done: { type: 'boolean', default: false },
+        rank: { type: 'integer', default: 0 },
+        note: { type: 'string', default: '' },
+        owner: { type: 'string', default: null },
+        title: { type: 'string' },
+        broken: { type: 'string', enum: 'open' },
+      } } } } } } } },
+    }).groups[0].endpoints[0];
+    expect(bodyFields.map((f) => [f.name, f.enum, f.default])).toEqual([
+      ['status', ['open', 'done'], 'open'],
+      ['done', null, false],
+      ['rank', null, 0],
+      ['note', null, ''],
+      ['owner', null, null],
+      ['title', null, undefined],
+      ['broken', null, undefined],
+    ]);
   });
 
   it('renders response examples, resolving a $ref response and its named examples', () => {
