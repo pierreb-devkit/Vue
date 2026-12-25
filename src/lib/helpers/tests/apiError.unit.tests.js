@@ -46,6 +46,17 @@ describe('apiError Helper', () => {
       expect(sanitizeApiError({ response: { data: { message: 'Safe' } } }, 'Custom fallback')).toBe('Safe');
     });
 
+    it.each(['ORGANIZATION_NEEDS_NEW_OWNER', 'ORGANIZATION_HAS_LIVE_SUBSCRIPTION'])('should show the description of %s whatever the organization name', (errorCode) => {
+      for (const name of ['My collection', 'full stack', 'A/b/c', 'x'.repeat(201)]) {
+        const description = `"${name}" still has other members.`;
+        const data = { message: 'Conflict', description, errorCode };
+        expect(sanitizeApiError({ response: { data } }, 'Custom fallback', 'description')).toBe(description);
+        expect(sanitizeApiError({ response: { data: { ...data, errorCode: 'CONFLICT' } } }, 'Custom fallback', 'description')).toBe('Custom fallback');
+        expect(sanitizeApiError({ response: { data: { message: description, errorCode } } })).toBe(FALLBACK);
+      }
+      expect(sanitizeApiError({ response: { data: { errorCode, description: { a: 1 } } } }, 'Custom fallback', 'description')).toBe('Custom fallback');
+    });
+
     it('should read the description field when asked, with the same safety check', () => {
       // Real API error body shape (responses.error): HTTP title in `message`, reason in `description`.
       const err = { response: { data: { type: 'error', message: 'Bad Request', code: 400, status: 400, description: 'Password reset token is invalid or has expired.' } } };
