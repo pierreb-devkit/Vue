@@ -339,10 +339,14 @@ const getRouter = () => {
   /**
    * A tab opened before a release asks for page files that no longer exist: load the page
    * for real, with the new files. Not on the first page of a load, or a file that stays
-   * missing would reload forever.
+   * missing would reload forever. Not either when the person has gone to another page meanwhile.
    */
+  let lastAsked;
+  router.beforeEach((to) => {
+    lastAsked = to;
+  });
   router.onError((err, to, from) => {
-    if (missingFileErrors.has(err) && from.matched.length > 0) window.location.assign(router.resolve(to.fullPath).href);
+    if (missingFileErrors.has(err) && from.matched.length > 0 && to === lastAsked) window.location.assign(router.resolve(to.fullPath).href);
   });
 
   // Automatic page-view tracking

@@ -91,7 +91,7 @@ const start = () => { app.use(appRouter).mount('#app'); };
 
 // Wait for the file of the first page, so it does not replace a prerendered page with an empty one.
 // It does not wait for the guards (they call the API), and starts all the same when the load fails.
-loadRouteLocation(appRouter.resolve(appRouter.options.history.location)).then(start, start);
+Promise.resolve(appRouter.resolve(appRouter.options.history.location)).then(loadRouteLocation).then(start, start);
 
 // Window-level safety net — PostHog is the single capture path for global errors.
 if (typeof window !== 'undefined') {

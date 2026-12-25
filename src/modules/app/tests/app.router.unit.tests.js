@@ -212,6 +212,29 @@ describe('app.router', () => {
       expect(assign).not.toHaveBeenCalled();
     });
 
+    it('does nothing when the person has gone to another page meanwhile', async () => {
+      const router = getRouter();
+      let fail;
+      router.addRoute({
+        path: '/slow',
+        component: () =>
+          new Promise((resolve, reject) => {
+            fail = () => {
+              const error = new Error('load failed');
+              window.dispatchEvent(Object.assign(new Event('vite:preloadError'), { payload: error }));
+              reject(error);
+            };
+          }),
+      });
+      await router.push('/signin');
+      const slow = router.push('/slow');
+      await vi.waitFor(() => expect(fail).toBeDefined());
+      await router.push('/signup');
+      fail();
+      await expect(slow).rejects.toThrow('load failed');
+      expect(assign).not.toHaveBeenCalled();
+    });
+
     it('leaves any other error alone', async () => {
       const router = routerWithLostPage(false);
       await router.push('/signin');

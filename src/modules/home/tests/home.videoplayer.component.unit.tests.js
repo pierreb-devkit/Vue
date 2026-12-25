@@ -13,10 +13,12 @@ describe('home.videoplayer.component', () => {
   beforeEach(() => videojs.mockClear());
 
   it('keeps the place of the video while the player loads', () => {
-    const video = mount(VideoPlayer, { props }).find('video');
+    const wrapper = mount(VideoPlayer, { props });
+    const video = wrapper.find('video');
     expect(videojs).not.toHaveBeenCalled();
     expect(video.attributes('poster')).toBe('/videos/demo.webp');
     expect(video.element.style.getPropertyValue('--ratio')).toBe('4 / 3');
+    wrapper.unmount();
   });
 
   it('starts the player once loaded, and removes it with the component', async () => {
