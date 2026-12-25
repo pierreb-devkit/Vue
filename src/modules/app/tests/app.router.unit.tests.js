@@ -166,6 +166,116 @@ describe('app.router', () => {
     });
   });
 
+  describe('when a page file is gone (tab opened before a release)', () => {
+    const originalLocation = window.location;
+    let assign;
+
+    /**
+     * @desc Router with one page whose file fails to load, the way Vite reports it.
+     * @param {boolean} [reported=true] - Whether Vite reports the error.
+     * @returns {object} router
+     */
+    const routerWithLostPage = (reported = true) => {
+      const router = getRouter();
+      router.addRoute({
+        path: '/lost',
+        component: async () => {
+          const error = new Error('load failed');
+          if (reported) window.dispatchEvent(Object.assign(new Event('vite:preloadError'), { payload: error }));
+          throw error;
+        },
+      });
+      return router;
+    };
+
+    beforeEach(() => {
+      assign = vi.fn();
+      Object.defineProperty(window, 'location', {
+        configurable: true,
+        value: { ...originalLocation, href: originalLocation.href, assign },
+      });
+    });
+
+    afterEach(() => {
+      Object.defineProperty(window, 'location', { configurable: true, value: originalLocation });
+    });
+
+    it('loads the page for real', async () => {
+      const router = routerWithLostPage();
+      await router.push('/signin');
+      await expect(router.push('/lost?a=1#top')).rejects.toThrow('load failed');
+      expect(assign).toHaveBeenCalledExactlyOnceWith('/lost?a=1#top');
+    });
+
+    it('does not reload in a loop when the first page itself is missing', async () => {
+      await expect(routerWithLostPage().push('/lost')).rejects.toThrow('load failed');
+      expect(assign).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['has gone to another page', '/signup'],
+      ['has asked again for the page on screen', '/signin'],
+    ])('does nothing when the person %s meanwhile', async (_, next) => {
+      const router = getRouter();
+      let fail;
+      router.addRoute({
+        path: '/slow',
+        component: () =>
+          new Promise((resolve, reject) => {
+            fail = () => {
+              const error = new Error('load failed');
+              window.dispatchEvent(Object.assign(new Event('vite:preloadError'), { payload: error }));
+              reject(error);
+            };
+          }),
+      });
+      await router.push('/signin');
+      const slow = router.push('/slow');
+      await vi.waitFor(() => expect(fail).toBeDefined());
+      await router.push(next);
+      fail();
+      await expect(slow).rejects.toThrow('load failed');
+      expect(assign).not.toHaveBeenCalled();
+    });
+
+    it('does nothing either while a guard of the next page still waits for the API', async () => {
+      const router = getRouter();
+      let fail;
+      router.addRoute({
+        path: '/slow',
+        component: () =>
+          new Promise((resolve, reject) => {
+            fail = () => {
+              const error = new Error('load failed');
+              window.dispatchEvent(Object.assign(new Event('vite:preloadError'), { payload: error }));
+              reject(error);
+            };
+          }),
+      });
+      await router.push('/signin');
+      const slow = router.push('/slow');
+      await vi.waitFor(() => expect(fail).toBeDefined());
+
+      let answer;
+      mockAuthStore.fetchServerConfig.mockReturnValueOnce(new Promise((resolve) => { answer = resolve; }));
+      Object.assign(mockAuthStore, { isLoggedIn: true, user: { roles: [] }, serverConfig: null });
+      const next = router.push('/pricing');
+      await vi.waitFor(() => expect(answer).toBeDefined());
+      fail();
+      await expect(slow).rejects.toThrow('load failed');
+      expect(assign).not.toHaveBeenCalled();
+      answer(null);
+      await next;
+    });
+
+    it('leaves any other error alone', async () => {
+      const router = routerWithLostPage(false);
+      await router.push('/signin');
+      await expect(router.push('/lost')).rejects.toThrow('load failed');
+      expect(assign).not.toHaveBeenCalled();
+    });
+  });
+
   it('creates a router instance', () => {
     const router = getRouter();
     expect(router).toBeDefined();

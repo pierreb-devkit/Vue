@@ -1,12 +1,13 @@
 /**
  * Module dependencies.
  */
-import signin from '../views/signin.view.vue';
-import signup from '../views/signup.view.vue';
-import forgot from '../views/forgot.view.vue';
-import reset from '../views/reset.view.vue';
-import token from '../views/token.view.vue';
-import verifyEmail from '../views/verifyEmail.view.vue';
+// Loaded on first visit
+const signin = () => import('../views/signin.view.vue');
+const signup = () => import('../views/signup.view.vue');
+const forgot = () => import('../views/forgot.view.vue');
+const reset = () => import('../views/reset.view.vue');
+const token = () => import('../views/token.view.vue');
+const verifyEmail = () => import('../views/verifyEmail.view.vue');
 
 /**
  * Router configuration.

@@ -1,7 +1,7 @@
 /**
  * Module dependencies.
  */
-import { createRouter, createWebHistory } from 'vue-router';
+import { createRouter, createWebHistory, isNavigationFailure, NavigationFailureType } from 'vue-router';
 import { useAuthStore } from '../auth/stores/auth.store';
 import { isSafeRedirect } from '../auth/lib/postAuthRedirect';
 import { ability } from '../../lib/helpers/ability';
@@ -12,6 +12,10 @@ import config from '../../lib/services/config';
 import { createLogger } from '../../lib/helpers/logger';
 
 const logger = createLogger('router');
+
+// Vite reports a page file it could not load through this event, with the error the router then gets.
+const missingFileErrors = new WeakSet();
+window.addEventListener('vite:preloadError', (event) => missingFileErrors.add(event.payload));
 
 import home from '../home/router/home.router';
 import auth from '../auth/router/auth.router';
@@ -191,6 +195,16 @@ const getRouter = () => {
     .map((p) => p.replace(/\/+$/, ''))
     .filter((p) => p.startsWith('/') && p.length > 1);
 
+  // First of the guards: the next ones can wait for the API
+  let lastAsked;
+  router.beforeEach((to) => {
+    lastAsked = to;
+  });
+  // A link to the page on screen runs no guard
+  router.afterEach((to, from, failure) => {
+    if (isNavigationFailure(failure, NavigationFailureType.duplicated)) lastAsked = to;
+  });
+
   /**
    * Handle global navigation checks (title, auth, org requirement, CASL access).
    * @param {import('vue-router').RouteLocationNormalized} to Target route.
@@ -330,6 +344,15 @@ const getRouter = () => {
     if (disabledModuleExempt.includes(to.path)) return;
     const isDisabled = disabledModulePaths.some((p) => to.path === p || to.path.startsWith(p + '/'));
     if (isDisabled) return { path: '/' };
+  });
+
+  /**
+   * A tab opened before a release asks for page files that no longer exist: load the page
+   * for real, with the new files. Not on the first page of a load, or a file that stays
+   * missing would reload forever. Not either when the person has gone to another page meanwhile.
+   */
+  router.onError((err, to, from) => {
+    if (missingFileErrors.has(err) && from.matched.length > 0 && to === lastAsked) window.location.assign(router.resolve(to.fullPath).href);
   });
 
   // Automatic page-view tracking

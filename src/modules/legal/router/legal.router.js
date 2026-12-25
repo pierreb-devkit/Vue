@@ -1,5 +1,7 @@
 import config from '@/config';
-import legalPage from '../views/legal.page.view.vue';
+
+// Loaded on first visit
+const legalPage = () => import('../views/legal.page.view.vue');
 
 const enabled = Boolean(config?.legal?.pages?.enabled);
 const prefix = config?.legal?.pages?.routePrefix || '/legal';

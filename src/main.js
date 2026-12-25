@@ -4,6 +4,7 @@
 import { createApp } from 'vue';
 import { createHead } from '@unhead/vue/client';
 import { createPinia } from 'pinia';
+import { loadRouteLocation } from 'vue-router';
 import { abilitiesPlugin } from '@casl/vue';
 import initializeStores from './modules/app/app.store';
 import router from './modules/app/app.router';
@@ -37,7 +38,6 @@ app
   .use(plugins.referral)
   .use(head)
   .use(pinia)
-  .use(appRouter)
   .use(abilitiesPlugin, ability)
   .use(plugins.aos)
   .use(plugins.images)
@@ -82,7 +82,16 @@ app.config.errorHandler = (err, instance, info) => {
   });
 };
 
-app.mount('#app');
+/**
+ * @desc Start the app. The router starts its first navigation when it is installed, and the guards
+ * need the axios interceptors App sets when it is created: so both together.
+ * @returns {void}
+ */
+const start = () => { app.use(appRouter).mount('#app'); };
+
+// Wait for the file of the first page, so it does not replace a prerendered page with an empty one.
+// It does not wait for the guards (they call the API), and starts all the same when the load fails.
+Promise.resolve(appRouter.resolve(appRouter.options.history.location)).then(loadRouteLocation).then(start, start);
 
 // Window-level safety net — PostHog is the single capture path for global errors.
 if (typeof window !== 'undefined') {

@@ -1,8 +1,9 @@
 /**
  * Module dependencies.
  */
-import pricing from '../views/billing.pricing.view.vue';
-import billingAccount from '../views/billing.account.view.vue';
+// Loaded on first visit
+const pricing = () => import('../views/billing.pricing.view.vue');
+const billingAccount = () => import('../views/billing.account.view.vue');
 
 /**
  * @desc Redirect legacy /billing route to the account billing view.

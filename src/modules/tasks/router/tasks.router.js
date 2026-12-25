@@ -1,8 +1,9 @@
 /**
  * Module dependencies.
  */
-import tasks from '../views/tasks.view.vue';
-import task from '../views/task.view.vue';
+// Loaded on first visit
+const tasks = () => import('../views/tasks.view.vue');
+const task = () => import('../views/task.view.vue');
 
 /**
  * Router configuration.
