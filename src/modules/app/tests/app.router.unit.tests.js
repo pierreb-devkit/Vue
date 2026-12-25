@@ -235,6 +235,36 @@ describe('app.router', () => {
       expect(assign).not.toHaveBeenCalled();
     });
 
+    it('does nothing either while a guard of the next page still waits for the API', async () => {
+      const router = getRouter();
+      let fail;
+      router.addRoute({
+        path: '/slow',
+        component: () =>
+          new Promise((resolve, reject) => {
+            fail = () => {
+              const error = new Error('load failed');
+              window.dispatchEvent(Object.assign(new Event('vite:preloadError'), { payload: error }));
+              reject(error);
+            };
+          }),
+      });
+      await router.push('/signin');
+      const slow = router.push('/slow');
+      await vi.waitFor(() => expect(fail).toBeDefined());
+
+      let answer;
+      mockAuthStore.fetchServerConfig.mockReturnValueOnce(new Promise((resolve) => { answer = resolve; }));
+      Object.assign(mockAuthStore, { isLoggedIn: true, user: { roles: [] }, serverConfig: null });
+      const next = router.push('/pricing');
+      await vi.waitFor(() => expect(answer).toBeDefined());
+      fail();
+      await expect(slow).rejects.toThrow('load failed');
+      expect(assign).not.toHaveBeenCalled();
+      answer(null);
+      await next;
+    });
+
     it('leaves any other error alone', async () => {
       const router = routerWithLostPage(false);
       await router.push('/signin');
