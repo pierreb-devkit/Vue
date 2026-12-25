@@ -3,9 +3,11 @@
  */
 import config from '@/config';
 import home from '../views/home.view.vue';
-import pages from '../views/home.pages.view.vue';
-import team from '../views/home.team.view.vue';
 import notFound from '../views/home.notfound.view.vue';
+
+// Loaded on first visit
+const pages = () => import('../views/home.pages.view.vue');
+const team = () => import('../views/home.team.view.vue');
 
 /**
  * `home` is a core module (always mounted), but `/team` and `/pages/:name`

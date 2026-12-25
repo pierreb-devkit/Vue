@@ -28,22 +28,16 @@
   - playbackRate (Number): Initial playback speed (default: 1)
 
   NOTES:
-  - Uses Video.js library
+  - Uses Video.js library, loaded when the component mounts
   - For autoplay to work on most browsers, muted must be true
 -->
 <template>
   <div class="video-player" :style="{ background: backgroundColor, borderRadius: borderRadius }">
-    <video ref="videoElement" class="video-js"></video>
+    <video ref="videoElement" class="video-js" :poster="poster || undefined" :style="{ '--ratio': aspectRatio.replace(':', ' / ') }"></video>
   </div>
 </template>
 
 <script>
-/**
- * Module dependencies.
- */
-import videojs from 'video.js';
-import 'video.js/dist/video-js.css';
-
 /**
  * Component definition.
  */
@@ -151,7 +145,7 @@ export default {
     },
   },
   mounted() {
-    this.initPlayer();
+    return this.initPlayer();
   },
   beforeUnmount() {
     if (this.player) {
@@ -159,7 +153,13 @@ export default {
     }
   },
   methods: {
-    initPlayer() {
+    /**
+     * @desc Load Video.js, only now that a video is on the page, then start the player.
+     * @returns {Promise<void>}
+     */
+    async initPlayer() {
+      const [{ default: videojs }] = await Promise.all([import('video.js'), import('video.js/dist/video-js.css')]);
+      if (!this.$refs.videoElement) return; // left the page meanwhile
       const options = {
         controls: this.controls,
         autoplay: this.autoplay,
@@ -232,5 +232,11 @@ export default {
   width: 100%;
   overflow: hidden;
   padding: 4px;
+}
+/* Until Video.js wraps the tag: same size as the player, so nothing moves */
+.video-player > video {
+  display: block;
+  width: 100%;
+  aspect-ratio: var(--ratio);
 }
 </style>

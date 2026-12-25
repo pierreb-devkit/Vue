@@ -13,6 +13,10 @@ import { createLogger } from '../../lib/helpers/logger';
 
 const logger = createLogger('router');
 
+// Vite reports a page file it could not load through this event, with the error the router then gets.
+const missingFileErrors = new WeakSet();
+window.addEventListener('vite:preloadError', (event) => missingFileErrors.add(event.payload));
+
 import home from '../home/router/home.router';
 import auth from '../auth/router/auth.router';
 import organizations, { ORG_PARENT_PATH, organizationsAccountRoutes } from '../organizations/router/organizations.router';
@@ -330,6 +334,15 @@ const getRouter = () => {
     if (disabledModuleExempt.includes(to.path)) return;
     const isDisabled = disabledModulePaths.some((p) => to.path === p || to.path.startsWith(p + '/'));
     if (isDisabled) return { path: '/' };
+  });
+
+  /**
+   * A tab opened before a release asks for page files that no longer exist: load the page
+   * for real, with the new files. Not on the first page of a load, or a file that stays
+   * missing would reload forever.
+   */
+  router.onError((err, to, from) => {
+    if (missingFileErrors.has(err) && from.matched.length > 0) window.location.assign(router.resolve(to.fullPath).href);
   });
 
   // Automatic page-view tracking

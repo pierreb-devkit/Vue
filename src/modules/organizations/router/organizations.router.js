@@ -1,10 +1,11 @@
 /**
  * Module dependencies.
  */
-import organizationRequired from '../views/organizations.required.view.vue';
-import organizationCreate from '../views/organization.create.view.vue';
-import organizationLayout from '../components/organization.detail.component.vue';
-import organizationGeneralTab from '../components/organization.general.tab.vue';
+// Loaded on first visit
+const organizationRequired = () => import('../views/organizations.required.view.vue');
+const organizationCreate = () => import('../views/organization.create.view.vue');
+const organizationLayout = () => import('../components/organization.detail.component.vue');
+const organizationGeneralTab = () => import('../components/organization.general.tab.vue');
 
 /**
  * Parent route path for the organization detail page.

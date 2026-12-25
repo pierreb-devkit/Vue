@@ -1,7 +1,8 @@
 /**
  * Module dependencies.
  */
-import user from '../views/user.view.vue';
+// Loaded on first visit
+const user = () => import('../views/user.view.vue');
 
 /**
  * @desc Path of the account parent route — the injection seam under which

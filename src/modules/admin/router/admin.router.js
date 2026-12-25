@@ -1,15 +1,16 @@
 /**
  * Module dependencies.
  */
-import adminLayout from '../views/admin.layout.vue';
-import adminOverview from '../views/admin.overview.view.vue';
-import adminUsers from '../views/admin.users.view.vue';
-import adminOrganizations from '../views/admin.organizations.view.vue';
-import adminReadiness from '../views/admin.readiness.view.vue';
-import adminActivity from '../views/admin.activity.view.vue';
-import adminUser from '../views/admin.user.view.vue';
-import organizationLayout from '../../organizations/components/organization.detail.component.vue';
-import organizationGeneralTab from '../../organizations/components/organization.general.tab.vue';
+// Loaded on first visit
+const adminLayout = () => import('../views/admin.layout.vue');
+const adminOverview = () => import('../views/admin.overview.view.vue');
+const adminUsers = () => import('../views/admin.users.view.vue');
+const adminOrganizations = () => import('../views/admin.organizations.view.vue');
+const adminReadiness = () => import('../views/admin.readiness.view.vue');
+const adminActivity = () => import('../views/admin.activity.view.vue');
+const adminUser = () => import('../views/admin.user.view.vue');
+const organizationLayout = () => import('../../organizations/components/organization.detail.component.vue');
+const organizationGeneralTab = () => import('../../organizations/components/organization.general.tab.vue');
 
 /**
  * Router configuration.
