@@ -4,6 +4,13 @@ Breaking changes and upgrade notes for downstream projects.
 
 ---
 
+## Billing tab follows the billing module, legal pages have a title (2026-12-24, #5054)
+
+- The Billing tab of the organization settings is hidden when `modules.billing.activated` is `false`. If you override `organizations.tabs`, add `module: 'billing'` to your billing entry.
+- Each legal page sets its own document title. No action.
+
+---
+
 ## auth: first-touch attribution on an OAuth signup (2026-12-24, #5044)
 
 - The Google and Apple buttons of the sign-in and sign-up pages add `?attribution=` (the record already kept in `sessionStorage`, when there is one). Capture rules do not change: no PostHog key, no record, no param.

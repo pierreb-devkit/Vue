@@ -395,6 +395,8 @@ describe('App.vue — optional module shell parts', () => {
   });
 
   it('mounts every shell part, all modules on, in the historical DOM order', async () => {
+    // All modules on, whatever the project's own config turns off.
+    vi.doMock('../../../lib/helpers/modules', async (importOriginal) => ({ ...(await importOriginal()), isModuleActive: () => true }));
     // Marker stubs for each part, so the test reads the order, not the parts' internals.
     const marker = (cls) => ({ default: { name: cls, template: `<i class="${cls}" />` } });
     vi.doMock('../../billing/components/billing.meterAlert.component.vue', () => marker('billing-meter-alert'));
