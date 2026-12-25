@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { isDark, style, liquidGlassStyle, overlapStyle, colorModeStyle, sectionStyles, lightenColor, roundedProp } from '../theme.js';
+import { isDark, style, liquidGlassStyle, overlapStyle, colorModeStyle, sectionStyles, lightenColor, roundedProp, withOnColors } from '../theme.js';
 
 describe('Theme Helpers', () => {
   describe('isDark', () => {
@@ -556,6 +556,26 @@ describe('Theme Helpers', () => {
 
     it('accepts a missing config', () => {
       expect(sectionStyles(undefined).section.background).toBe('rgb(var(--v-theme-background))');
+    });
+  });
+
+  describe('withOnColors', () => {
+    it('adds the name Vuetify reads and keeps the config name', () => {
+      const { dark } = withOnColors({ dark: { dark: true, colors: { error: '#CF6679', onError: '#000000' } } });
+      expect(dark).toEqual({ dark: true, colors: { error: '#CF6679', onError: '#000000', 'on-error': '#000000' } });
+    });
+
+    it('converts a name of several words', () => {
+      expect(withOnColors({ light: { colors: { onSurfaceVariant: '#111111' } } }).light.colors['on-surface-variant']).toBe('#111111');
+    });
+
+    it('lets an on-* colour already set win', () => {
+      expect(withOnColors({ light: { colors: { 'on-primary': '#222222', onPrimary: '#ffffff' } } }).light.colors['on-primary']).toBe('#222222');
+    });
+
+    it('accepts missing themes and a theme without colours', () => {
+      expect(withOnColors(undefined)).toEqual({});
+      expect(withOnColors({ light: { dark: false } })).toEqual({ light: { dark: false, colors: {} } });
     });
   });
 });

@@ -4,6 +4,22 @@ Breaking changes and upgrade notes for downstream projects.
 
 ---
 
+## theme: the text colours of the config now apply (2026-12-24, #5052)
+
+`onPrimary`, `onSecondary`, `onError`, `onSuccess`, `onBackground` and `onSurface` in `config.vuetify.theme.themes.*.colors` were ignored by Vuetify, which reads `on-primary`… and picked black or white by itself. They now apply to every filled button, chip, alert and card, and to the page text. The config names do not change, and `colors.onPrimary` or `--v-theme-onPrimary` still work.
+
+With the stack palette:
+
+- Dark theme: the text on `error` and `success` goes from white to black (contrast 3.6 to 5.8, and 3.9 to 5.3).
+- Light theme: the text of the page, cards, inputs, menus and docs goes from black to `#1d1d1f`. Filled buttons do not change.
+
+### Action for downstream
+
+- **Check the contrast of each `on*` colour against its own background, in every theme, custom ones and colours inherited from the stack included.** A project that changes `secondary` without `onSecondary` inherits white text: on a light orange or yellow, it is hard to read.
+- To go back to the choice of Vuetify for one colour, write `#000000` or `#ffffff` in the config.
+
+---
+
 ## Billing tab follows the billing module, legal pages have a title (2026-12-24, #5054)
 
 - The Billing tab of the organization settings is hidden when `modules.billing.activated` is `false`. If you override `organizations.tabs`, add `module: 'billing'` to your billing entry.

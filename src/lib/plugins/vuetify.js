@@ -6,7 +6,7 @@ import '@fortawesome/fontawesome-free/css/all.css';
 import { createVuetify } from 'vuetify';
 import { aliases, fa } from 'vuetify/lib/iconsets/fa';
 import config from '../../config/index.js';
-import { isDark, roundedProp } from '../helpers/theme.js';
+import { isDark, roundedProp, withOnColors } from '../helpers/theme.js';
 
 /**
  * Vuetify configuration.
@@ -20,6 +20,7 @@ import { isDark, roundedProp } from '../helpers/theme.js';
 export default createVuetify({
   theme: {
     ...config.vuetify.theme,
+    themes: withOnColors(config.vuetify.theme.themes),
     defaultTheme: isDark(config.vuetify.theme.dark) ? 'dark' : 'light',
   },
   defaults: {
