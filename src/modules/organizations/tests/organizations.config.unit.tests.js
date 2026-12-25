@@ -64,6 +64,12 @@ describe('organizations module config — organizations.tabs', () => {
     expect(result).toHaveLength(0);
   });
 
+  it('hides the billing tab when the billing module is off', () => {
+    const tabs = organizationsDefaultConfig.organizations.tabs;
+    const result = resolveSurfaceTabs(tabs, () => true, (name) => name !== 'billing');
+    expect(result.map((t) => t.value)).toEqual(['organization']);
+  });
+
   test('organizations.tabs has the "organization" tab as the first entry', () => {
     expect(organizationsDefaultConfig.organizations.tabs[0]).toEqual({
       value: 'organization',

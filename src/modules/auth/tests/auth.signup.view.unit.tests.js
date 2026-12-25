@@ -4,6 +4,7 @@ import { createPinia, setActivePinia } from 'pinia';
 import { createVuetify } from 'vuetify';
 import { useSignupSteps } from '../../../lib/composables/useSignupSteps';
 import { apiBase } from '../../../lib/services/config';
+import { ATTRIBUTION_SS_KEY } from '../../../lib/helpers/attribution';
 
 const signupMock = vi.hoisted(() => vi.fn());
 const fetchServerConfigMock = vi.hoisted(() => vi.fn().mockResolvedValue(null));
@@ -658,6 +659,23 @@ describe('auth.signup.view', () => {
 
       const hrefs = wrapper.findAll('a[href*="/auth/"]').map((a) => a.attributes('href'));
       expect(hrefs).toEqual([`${apiBase()}/auth/google${suffix}`, `${apiBase()}/auth/apple${suffix}`]);
+    });
+
+    it('carry the first-touch attribution next to the invite token', async () => {
+      sessionStorage.setItem(ATTRIBUTION_SS_KEY, JSON.stringify({ landingPath: '/pricing' }));
+      const wrapper = mountView(makeFormStub(), { inviteToken: 'tok' });
+      await flushPromises();
+      wrapper.vm.serverConfig = { sign: { in: true, up: true }, oAuth: { google: true, apple: true } };
+      await flushPromises();
+      sessionStorage.clear();
+
+      const links = wrapper.findAll('a[href*="/auth/"]');
+      expect(links).toHaveLength(2);
+      links.forEach((a) => {
+        const { searchParams } = new URL(a.attributes('href'));
+        expect(searchParams.get('inviteToken')).toBe('tok');
+        expect(JSON.parse(searchParams.get('attribution'))).toEqual({ landingPath: '/pricing' });
+      });
     });
   });
 

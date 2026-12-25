@@ -23,11 +23,14 @@ import { useRoute } from 'vue-router';
 import { useLegalPage } from '../composables/useLegalPage';
 import config from '@/config';
 import { createLogger } from '../../../lib/helpers/logger';
+import { usePageHead } from '../../../lib/composables/usePageHead';
 
 const logger = createLogger('legal');
 
 const route = useRoute();
 const page = ref({ title: '', html: '', notFound: false });
+
+usePageHead(() => ({ title: page.value.title }));
 
 /**
  * Loads legal page content by slug.

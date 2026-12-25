@@ -20,6 +20,22 @@ With the stack palette:
 
 ---
 
+## Billing tab follows the billing module, legal pages have a title (2026-12-24, #5054)
+
+- The Billing tab of the organization settings is hidden when `modules.billing.activated` is `false`. If you override `organizations.tabs`, add `module: 'billing'` to your billing entry.
+- Each legal page sets its own document title. No action.
+
+---
+
+## auth: first-touch attribution on an OAuth signup (2026-12-24, #5044)
+
+- The Google and Apple buttons of the sign-in and sign-up pages add `?attribution=` (the record already kept in `sessionStorage`, when there is one). Capture rules do not change: no PostHog key, no record, no param.
+- The stored first page and referrer lose the params analytics already drops (`req`, `state`…, also inside `redirect`), for an email signup too.
+- **Order:** deploy the API side first (Devkit Node #4490). An older API ignores the param but writes it in its request log.
+- A downstream sign-in page with its own OAuth button: build its address with `oauthStartUrl(provider, inviteToken)` from `src/modules/auth/lib/oauthStart.js`.
+
+---
+
 ## Security: Node 26.15.1 is the minimum on Node 26 (2026-12-24, #5050)
 
 Every earlier Node 26 has a critical flaw in `JSON.parse()` ([CVE-2026-143945](https://nodejs.org/en/blog/vulnerability/december-2026-json-parse-vulnerability)). Node 22 and 24 are not affected. The production image serves static files with nginx; Node runs in the build, the dev server and CI.
