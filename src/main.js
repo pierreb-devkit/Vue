@@ -4,6 +4,7 @@
 import { createApp } from 'vue';
 import { createHead } from '@unhead/vue/client';
 import { createPinia } from 'pinia';
+import { loadRouteLocation } from 'vue-router';
 import { abilitiesPlugin } from '@casl/vue';
 import initializeStores from './modules/app/app.store';
 import router from './modules/app/app.router';
@@ -82,7 +83,15 @@ app.config.errorHandler = (err, instance, info) => {
   });
 };
 
-app.mount('#app');
+/**
+ * @desc Start the app.
+ * @returns {void}
+ */
+const mount = () => app.mount('#app');
+
+// Wait for the file of the first page, so it does not replace a prerendered page with an empty one.
+// It does not wait for the guards (they call the API), and starts all the same when the load fails.
+loadRouteLocation(appRouter.resolve(appRouter.options.history.location)).then(mount, mount);
 
 // Window-level safety net — PostHog is the single capture path for global errors.
 if (typeof window !== 'undefined') {

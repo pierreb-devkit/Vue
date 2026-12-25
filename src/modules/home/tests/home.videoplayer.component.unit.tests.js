@@ -34,4 +34,16 @@ describe('home.videoplayer.component', () => {
     await new Promise((resolve) => { setTimeout(resolve, 20); });
     expect(videojs).not.toHaveBeenCalled();
   });
+
+  it('keeps the poster and breaks nothing when the player cannot be loaded', async () => {
+    vi.resetModules();
+    vi.doMock('video.js', () => { throw new Error('file gone'); });
+    const { default: Player } = await import('../components/utils/home.videoplayer.component.vue');
+    const errorHandler = vi.fn();
+    const wrapper = mount(Player, { props, global: { config: { errorHandler } } });
+    await expect(wrapper.vm.initPlayer()).resolves.toBeUndefined();
+    expect(errorHandler).not.toHaveBeenCalled();
+    expect(wrapper.find('video').attributes('poster')).toBe('/videos/demo.webp');
+    vi.doUnmock('video.js');
+  });
 });

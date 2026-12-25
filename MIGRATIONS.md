@@ -4,6 +4,16 @@ Breaking changes and upgrade notes for downstream projects.
 
 ---
 
+## Pages and the video player load when needed (2026-12-25, #5060)
+
+Every stack page but the home page, and Video.js, are loaded on first use. A tab opened before a release loads the page for real when its file is gone. No action, except:
+
+- A stack route's `component` is now a function that imports the view: a test or code that reads it as a component must call it.
+- Video.js brings its CSS after the CSS of the app: a global override of `.video-js` needs a stronger selector.
+- Your own pages: use `component: () => import('../views/my.view.vue')` to get the same gain.
+
+---
+
 ## theme: the text colours of the config now apply (2026-12-24, #5052)
 
 `onPrimary`, `onSecondary`, `onError`, `onSuccess`, `onBackground` and `onSurface` in `config.vuetify.theme.themes.*.colors` were ignored by Vuetify, which reads `on-primary`… and picked black or white by itself. They now apply to every filled button, chip, alert and card, and to the page text. The config names do not change, and `colors.onPrimary` or `--v-theme-onPrimary` still work.

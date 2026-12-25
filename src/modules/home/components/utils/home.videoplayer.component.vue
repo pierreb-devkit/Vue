@@ -39,6 +39,13 @@
 
 <script>
 /**
+ * Module dependencies.
+ */
+import { createLogger } from '../../../../lib/helpers/logger';
+
+const log = createLogger('home');
+
+/**
  * Component definition.
  */
 export default {
@@ -145,7 +152,7 @@ export default {
     },
   },
   mounted() {
-    return this.initPlayer();
+    this.initPlayer();
   },
   beforeUnmount() {
     if (this.player) {
@@ -155,10 +162,17 @@ export default {
   methods: {
     /**
      * @desc Load Video.js, only now that a video is on the page, then start the player.
+     * When it cannot be loaded, the poster stays and the rest of the page is untouched.
      * @returns {Promise<void>}
      */
     async initPlayer() {
-      const [{ default: videojs }] = await Promise.all([import('video.js'), import('video.js/dist/video-js.css')]);
+      let videojs;
+      try {
+        [{ default: videojs }] = await Promise.all([import('video.js'), import('video.js/dist/video-js.css')]);
+      } catch (err) {
+        log.error('video player not loaded', err);
+        return;
+      }
       if (!this.$refs.videoElement) return; // left the page meanwhile
       const options = {
         controls: this.controls,
