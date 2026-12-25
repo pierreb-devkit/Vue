@@ -212,7 +212,10 @@ describe('app.router', () => {
       expect(assign).not.toHaveBeenCalled();
     });
 
-    it('does nothing when the person has gone to another page meanwhile', async () => {
+    it.each([
+      ['has gone to another page', '/signup'],
+      ['has asked again for the page on screen', '/signin'],
+    ])('does nothing when the person %s meanwhile', async (_, next) => {
       const router = getRouter();
       let fail;
       router.addRoute({
@@ -229,7 +232,7 @@ describe('app.router', () => {
       await router.push('/signin');
       const slow = router.push('/slow');
       await vi.waitFor(() => expect(fail).toBeDefined());
-      await router.push('/signup');
+      await router.push(next);
       fail();
       await expect(slow).rejects.toThrow('load failed');
       expect(assign).not.toHaveBeenCalled();

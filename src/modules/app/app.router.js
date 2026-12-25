@@ -1,7 +1,7 @@
 /**
  * Module dependencies.
  */
-import { createRouter, createWebHistory } from 'vue-router';
+import { createRouter, createWebHistory, isNavigationFailure, NavigationFailureType } from 'vue-router';
 import { useAuthStore } from '../auth/stores/auth.store';
 import { isSafeRedirect } from '../auth/lib/postAuthRedirect';
 import { ability } from '../../lib/helpers/ability';
@@ -199,6 +199,10 @@ const getRouter = () => {
   let lastAsked;
   router.beforeEach((to) => {
     lastAsked = to;
+  });
+  // A link to the page on screen runs no guard
+  router.afterEach((to, from, failure) => {
+    if (isNavigationFailure(failure, NavigationFailureType.duplicated)) lastAsked = to;
   });
 
   /**
