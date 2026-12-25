@@ -6,7 +6,7 @@ Breaking changes and upgrade notes for downstream projects.
 
 ## Pages and the video player load when needed (2026-12-25, #5060)
 
-Every stack page but the home page, and Video.js, are loaded on first use. A tab opened before a release loads the page for real when its file is gone. No action, except:
+Every stack page but the home and not-found pages, and Video.js, are loaded on first use. A tab opened before a release loads the page for real when its file is gone. No action, except:
 
 - A stack route's `component` is now a function that imports the view: a test or code that reads it as a component must call it.
 - Video.js brings its CSS after the CSS of the app: a global override of `.video-js` needs a stronger selector.
