@@ -251,6 +251,7 @@ export default {
 .video-player > video {
   display: block;
   width: 100%;
+  height: auto;
   aspect-ratio: var(--ratio);
 }
 </style>
