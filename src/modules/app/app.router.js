@@ -195,6 +195,12 @@ const getRouter = () => {
     .map((p) => p.replace(/\/+$/, ''))
     .filter((p) => p.startsWith('/') && p.length > 1);
 
+  // First of the guards: the next ones can wait for the API
+  let lastAsked;
+  router.beforeEach((to) => {
+    lastAsked = to;
+  });
+
   /**
    * Handle global navigation checks (title, auth, org requirement, CASL access).
    * @param {import('vue-router').RouteLocationNormalized} to Target route.
@@ -341,10 +347,6 @@ const getRouter = () => {
    * for real, with the new files. Not on the first page of a load, or a file that stays
    * missing would reload forever. Not either when the person has gone to another page meanwhile.
    */
-  let lastAsked;
-  router.beforeEach((to) => {
-    lastAsked = to;
-  });
   router.onError((err, to, from) => {
     if (missingFileErrors.has(err) && from.matched.length > 0 && to === lastAsked) window.location.assign(router.resolve(to.fullPath).href);
   });

@@ -134,7 +134,9 @@ export default defineConfig(async ({ command, mode }) => {
     },
 
     optimizeDeps: {
-      include: ['vue', 'vue-router', 'pinia', 'vuetify', 'axios', 'lodash-es', 'dayjs', 'marked', 'aos'],
+      // The Vuetify components of a page loaded when needed are found on its first visit, and each find
+      // reloads the browser: prepare them all at the start.
+      include: ['vue', 'vue-router', 'pinia', 'vuetify', 'vuetify/components/*', 'axios', 'lodash-es', 'dayjs', 'marked', 'aos'],
     },
   };
 });
