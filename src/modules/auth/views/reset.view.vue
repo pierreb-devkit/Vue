@@ -5,7 +5,7 @@
       <p class="text-body-medium text-medium-emphasis text-center mt-1 mb-8">
         Enter your new password below.
       </p>
-      <v-form ref="form" v-model="valid">
+      <v-form ref="form" v-model="valid" @submit.prevent="validate">
         <label class="text-label-large font-weight-medium d-block mb-1">New password</label>
         <v-text-field
           v-model="password"
@@ -21,6 +21,7 @@
           @click:append-inner="showPassword = !showPassword"
         ></v-text-field>
         <v-btn
+          type="submit"
           :flat="config.vuetify.theme.flat"
           :disabled="!valid"
           color="primary"
@@ -29,7 +30,6 @@
           class="text-none text-body-medium"
           size="large"
           block
-          @click="validate"
         >
           Save Password
         </v-btn>

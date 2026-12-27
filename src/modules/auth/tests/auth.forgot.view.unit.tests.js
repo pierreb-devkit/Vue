@@ -1,5 +1,5 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { mount } from '@vue/test-utils';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { mount, flushPromises } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import { createVuetify } from 'vuetify';
 
@@ -36,7 +36,7 @@ const makeFormStub = (valid = true) => ({
 
 /**
  * Mount the forgot-password view with Vuetify installed and VForm controlled by a stub.
- * @param {object} formStub - VForm component definition controlling validation outcome.
+ * @param {object|false} formStub - VForm component definition controlling validation outcome, or false for the real one.
  * @returns {import('@vue/test-utils').VueWrapper} mounted wrapper
  */
 const mountView = (formStub = makeFormStub()) =>
@@ -128,6 +128,46 @@ describe('auth.forgot.view', () => {
       await wrapper.vm.$nextTick();
 
       expect(wrapper.find('[data-test="forgot-error"]').exists()).toBe(false);
+    });
+  });
+
+  describe('form submit (real VForm and VBtn)', () => {
+    let wrapper;
+    let nativeSubmit;
+
+    beforeEach(async () => {
+      nativeSubmit = vi.spyOn(HTMLFormElement.prototype, 'submit').mockImplementation(() => {});
+      forgotMock.mockResolvedValue(undefined);
+      wrapper = mountView(false);
+      // A click on a submit button only submits a form that is in the document.
+      document.body.appendChild(wrapper.element);
+      await flushPromises();
+      wrapper.vm.email = 'jane@example.com';
+      await flushPromises();
+    });
+
+    afterEach(() => wrapper.unmount());
+
+    it('runs the store action once and prevents the native submit when the form is submitted', async () => {
+      const event = new Event('submit', { bubbles: true, cancelable: true });
+      wrapper.find('form').element.dispatchEvent(event);
+      await flushPromises();
+
+      expect(forgotMock).toHaveBeenCalledTimes(1);
+      expect(forgotMock).toHaveBeenCalledWith({ email: 'jane@example.com' });
+      expect(event.defaultPrevented).toBe(true);
+      // VForm submits natively by itself when its submit event is not prevented.
+      expect(nativeSubmit).not.toHaveBeenCalled();
+    });
+
+    it('has one submit button, and a click on it runs the store action once', async () => {
+      const buttons = wrapper.findAll('button[type="submit"]');
+      expect(buttons.map((button) => button.text())).toEqual(['Send Reset Link']);
+
+      buttons[0].element.click();
+      await flushPromises();
+
+      expect(forgotMock).toHaveBeenCalledTimes(1);
     });
   });
 });

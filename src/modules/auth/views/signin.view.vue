@@ -53,7 +53,7 @@
           Account locked. Try again in {{ lockoutMinutes }} minute{{ lockoutMinutes !== 1 ? 's' : '' }}.
         </span>
       </v-alert>
-      <v-form v-else-if="serverConfig === null || serverConfig?.sign?.in === true" ref="form" v-model="valid">
+      <v-form v-else-if="serverConfig === null || serverConfig?.sign?.in === true" ref="form" v-model="valid" @submit.prevent="validate">
         <label class="text-label-large font-weight-medium d-block mb-1">Email address</label>
         <v-text-field
           v-model="email"
@@ -80,6 +80,7 @@
           @click:append-inner="showPassword = !showPassword"
         ></v-text-field>
         <v-btn
+          type="submit"
           :flat="config.vuetify.theme.flat"
           :disabled="valid !== true || lockout.locked"
           color="primary"
@@ -88,7 +89,6 @@
           class="text-none text-body-medium mb-3"
           size="large"
           block
-          @click="validate"
         >
           Sign In
         </v-btn>

@@ -118,7 +118,7 @@
         >
           {{ signupError }}
         </v-alert>
-        <v-form ref="form" v-model="valid">
+        <v-form ref="form" v-model="valid" @submit.prevent="validate">
           <label class="text-label-large font-weight-medium d-block mb-1">Email address</label>
           <v-text-field
             v-model="email"
@@ -146,6 +146,7 @@
             @click:append-inner="showPassword = !showPassword"
           ></v-text-field>
           <v-btn
+            type="submit"
             :flat="config.vuetify.theme.flat"
             :disabled="valid !== true"
             color="primary"
@@ -154,7 +155,6 @@
             class="text-none text-body-medium"
             size="large"
             block
-            @click="validate"
           >
             Continue
           </v-btn>
