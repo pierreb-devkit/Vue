@@ -202,10 +202,15 @@ describe('auth.verifyEmail.view', () => {
 
     it('asks to sign in when the session is over on the server', async () => {
       verifyEmailMock.mockRejectedValueOnce(Object.assign(new Error('Unauthorized'), { response: { status: 401 } }));
+      let cleared;
+      storeMock.signout = vi.fn(() => new Promise((resolve) => { cleared = resolve; }));
       const wrapper = mountView('tok');
       await wrapper.vm.$nextTick();
       await vi.dynamicImportSettled();
 
+      expect(wrapper.vm.signinRequired).toBe(false);
+      cleared();
+      await vi.dynamicImportSettled();
       expect(wrapper.vm.signinRequired).toBe(true);
       expect(wrapper.vm.error).toBe(false);
       expect(wrapper.vm.success).toBe(false);

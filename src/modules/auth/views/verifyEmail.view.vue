@@ -135,8 +135,10 @@ export default {
       await authStore.verifyEmail(this.token);
       this.success = true;
     } catch (err) {
-      // 401: the session kept in this browser is over.
+      // 401: the session kept in this browser is over. Clear it before the sign-in link
+      // shows: the router sends a person who still looks signed in away from /signin.
       if (err?.response?.status === 401) {
+        await authStore.signout(true);
         this.signinRequired = true;
       } else {
         this.error = true;
