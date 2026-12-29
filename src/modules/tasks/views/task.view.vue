@@ -59,7 +59,6 @@ export default {
     return {
       theme,
       // vue
-      id: this.$route.params.id ? this.$route.params.id : null,
       save: null,
       // Description
       valid: false,
@@ -71,6 +70,13 @@ export default {
     };
   },
   computed: {
+    /**
+     * @desc The task id the route names, or null on the create page.
+     * @returns {string|null}
+     */
+    id() {
+      return this.$route.params.id || null;
+    },
     themeName() {
       return this.theme.name;
     },
@@ -111,21 +117,39 @@ export default {
       },
     },
   },
+  watch: {
+    /**
+     * @desc Load the new task when the route id changes (component instance reuse).
+     * @returns {Promise<void>}
+     */
+    async id() {
+      await this.loadTask();
+    },
+  },
+  /**
+   * @desc Load the task on first display.
+   * @returns {Promise<void>}
+   */
   async created() {
-    const tasksStore = useTasksStore();
-    if (this.id) {
+    await this.loadTask();
+  },
+  methods: {
+    /**
+     * @desc Reset the task and fetch the one the route names, if any.
+     * @returns {Promise<void>}
+     */
+    async loadTask() {
+      const tasksStore = useTasksStore();
       tasksStore.resetTask();
+      this.save = null;
+      if (!this.id) return;
       try {
         await tasksStore.getTask({ id: this.id });
         this.save = false;
       } catch {
         // The axios interceptor shows the error snackbar.
       }
-    } else {
-      tasksStore.resetTask();
-    }
-  },
-  methods: {
+    },
     async create() {
       const form = await this.$refs.form.validate();
       if (form.valid) {

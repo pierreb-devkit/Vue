@@ -156,11 +156,7 @@ export default {
      * @returns {Promise<void>}
      */
     async resolvedOrganizationId() {
-      const organizationsStore = useOrganizationsStore();
-      organizationsStore.resetOrganization();
-      if (this.resolvedOrganizationId) {
-        await organizationsStore.fetchOrganization(this.resolvedOrganizationId);
-      }
+      await this.loadOrganization();
     },
   },
   /**
@@ -168,13 +164,24 @@ export default {
    * @returns {Promise<void>}
    */
   async created() {
-    const organizationsStore = useOrganizationsStore();
-    organizationsStore.resetOrganization();
-    if (this.resolvedOrganizationId) {
-      await organizationsStore.fetchOrganization(this.resolvedOrganizationId);
-    }
+    await this.loadOrganization();
   },
   methods: {
+    /**
+     * @desc Reset the viewed organization and fetch the one the route names. When it
+     *       cannot be loaded the page stays empty, with no action.
+     * @returns {Promise<void>}
+     */
+    async loadOrganization() {
+      const organizationsStore = useOrganizationsStore();
+      organizationsStore.resetOrganization();
+      if (!this.resolvedOrganizationId) return;
+      try {
+        await organizationsStore.fetchOrganization(this.resolvedOrganizationId);
+      } catch {
+        // The axios interceptor shows the error snackbar.
+      }
+    },
     /**
      * @desc Delete the viewed organization after confirmation and navigate back.
      * @returns {Promise<void>}

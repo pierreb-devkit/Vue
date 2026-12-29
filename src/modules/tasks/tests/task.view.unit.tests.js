@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { mount, flushPromises } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
+import { reactive } from 'vue';
 import { createVuetify } from 'vuetify';
 
 /**
@@ -272,5 +273,21 @@ describe('task.view — actions need the loaded task', () => {
     await wrapper.vm.remove();
     expect(updateTaskMock).not.toHaveBeenCalled();
     expect(deleteTaskMock).not.toHaveBeenCalled();
+  });
+
+  it('loads the new task when the route moves to another one', async () => {
+    mockTask.id = 'task-123';
+    const route = reactive({ params: { id: 'task-123' } });
+    mount(TaskView, {
+      global: {
+        plugins: [createVuetify(), createPinia()],
+        mocks: { config: mockConfig, $route: route, $router: { push: mockPush } },
+        stubs: { RouterLink: true },
+      },
+    });
+    await flushPromises();
+    route.params.id = 'task-456';
+    await flushPromises();
+    expect(getTaskMock.mock.calls).toEqual([[{ id: 'task-123' }], [{ id: 'task-456' }]]);
   });
 });

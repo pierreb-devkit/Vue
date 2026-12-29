@@ -30,6 +30,7 @@ vi.mock('../../../lib/helpers/ability', () => ({
   },
 }));
 
+const mockFetchOrganization = vi.hoisted(() => vi.fn());
 const mockDeleteOrganization = vi.hoisted(() => vi.fn());
 const mockUpdateOrganization = vi.hoisted(() => vi.fn());
 
@@ -37,7 +38,7 @@ vi.mock('../stores/organizations.store', () => ({
   useOrganizationsStore: () => ({
     viewedOrganization: { _id: 'abc123', name: 'Acme', description: '' },
     resetOrganization: vi.fn(),
-    fetchOrganization: vi.fn().mockResolvedValue(),
+    fetchOrganization: mockFetchOrganization,
     deleteOrganization: mockDeleteOrganization,
     updateOrganization: mockUpdateOrganization,
   }),
@@ -444,6 +445,13 @@ describe('organization screens — actions need the loaded organization', () => 
     await layout.vm.remove();
     expect(mockDeleteOrganization).toHaveBeenCalledWith('abc123');
     expect(mountGeneralTab('abc123').text()).toContain('Save Changes');
+  });
+
+  it('stays on screen when the organization cannot be loaded', async () => {
+    mockFetchOrganization.mockRejectedValue(new Error('Invalid id'));
+    const layout = mountLayout('org-other');
+    await expect(layout.vm.loadOrganization()).resolves.toBeUndefined();
+    expect(mockFetchOrganization).toHaveBeenCalledWith('org-other');
   });
 
   it('hides them and sends nothing when another organization is loaded', async () => {
