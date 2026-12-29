@@ -4,6 +4,17 @@ Breaking changes and upgrade notes for downstream projects.
 
 ---
 
+## The email verification page asks for the sign-in (2026-12-29, #5075)
+
+The API now verifies an address only for the signed-in owner of the account (pierreb-devkit/Node#4526). `/verify-email?token=…` follows:
+
+- No session → the page sends nothing, asks to sign in, and the link comes back to finish. A person who does not know the password uses « Forgot password », which also verifies the address.
+- The success text no longer says « You can now sign in ».
+
+Action: ship this before, or together with, the API change (the page works with both API versions). A downstream page or test that calls `authStore.verifyEmail()` needs a signed-in user.
+
+---
+
 ## Ids are checked before they go into an API path (2026-12-29)
 
 `src/lib/services/apiUrl.js` has two new helpers, used by every stack store and detail page:

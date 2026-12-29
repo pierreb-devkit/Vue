@@ -1228,6 +1228,7 @@ describe('Auth Store', () => {
       const result = await authStore.verifyEmail('some-verification-token');
 
       expect(result).toEqual({ message: 'Email verified successfully' });
+      expect(axios.post).toHaveBeenLastCalledWith(expect.stringContaining('/verify-email/some-verification-token'), null, { __silent: true });
     });
 
     it('should propagate error when verify-email fails', async () => {
