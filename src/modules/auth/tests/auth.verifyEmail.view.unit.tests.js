@@ -149,6 +149,20 @@ describe('auth.verifyEmail.view', () => {
     expect(verifyEmailMock).not.toHaveBeenCalled();
   });
 
+  it('lets a person signed in with another account switch, then come back to the link', async () => {
+    storeMock.signout = vi.fn().mockResolvedValue();
+    verifyEmailMock.mockRejectedValueOnce(Object.assign(new Error('Bad Request'), { response: { status: 400 } }));
+    const wrapper = mountView('tok');
+    await wrapper.vm.$nextTick();
+    await vi.dynamicImportSettled();
+
+    const link = wrapper.findAll('a').find((a) => a.text() === 'Sign in with another account');
+    await link.trigger('click');
+    await vi.dynamicImportSettled();
+    expect(storeMock.signout).toHaveBeenCalledWith(true);
+    expect(wrapper.vm.$router.push).toHaveBeenCalledWith({ path: '/signin', query: { redirect: '/verify-email?token=tok' } });
+  });
+
   describe('no session', () => {
     it('asks to sign in and sends nothing to the API', async () => {
       storeMock.isLoggedIn = false;
@@ -158,7 +172,7 @@ describe('auth.verifyEmail.view', () => {
 
       expect(verifyEmailMock).not.toHaveBeenCalled();
       expect(wrapper.vm.loading).toBe(false);
-      expect(wrapper.text()).toContain('Sign in to the account you created');
+      expect(wrapper.text()).toContain('Sign in to finish verifying your email');
       expect(wrapper.vm.signinLinkTo).toEqual({ path: '/signin', query: { redirect: '/verify-email?token=tok' } });
     });
 

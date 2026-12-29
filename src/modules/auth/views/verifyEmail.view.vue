@@ -18,7 +18,7 @@
               </v-alert>
               <v-alert v-if="signinRequired" type="info" variant="tonal" class="mt-4" :class="config.vuetify.theme.rounded">
                 <span class="text-body-medium">
-                  Sign in to the account you created to finish verifying your email. If you did not create an account, ignore the email you received.
+                  Sign in to finish verifying your email. If you did not choose the password of this account, use “Forgot password” on the next page. If you did not expect this email, ignore it.
                 </span>
               </v-alert>
               <v-alert v-if="error" type="error" variant="tonal" class="mt-4" :class="config.vuetify.theme.rounded">
@@ -27,7 +27,10 @@
             </v-col>
           </v-row>
           <p class="text-body-medium mt-6">
-            <router-link :to="signinLinkTo" class="text-primary font-weight-bold text-decoration-none">
+            <a v-if="refused" href="#" class="text-primary font-weight-bold text-decoration-none" @click.prevent="switchAccount">
+              Sign in with another account
+            </a>
+            <router-link v-else :to="signinLinkTo" class="text-primary font-weight-bold text-decoration-none">
               {{ signinRequired ? 'Sign in and verify my email' : 'Back to Sign In' }}
             </router-link>
           </p>
@@ -59,6 +62,8 @@ export default {
       error: false,
       redirecting: false,
       signinRequired: false,
+      // the API refused the link for the account signed in here: it may belong to another one
+      refused: false,
       successMessage: 'Your email has been verified successfully.',
       errorMessage: '',
     };
@@ -74,13 +79,13 @@ export default {
      * internal link instead of being silently lost. `signin.view.vue`'s
      * `created()` re-saves it from the query. Peeking never consumes the
      * record, so it still expires/clears normally if this link isn't used.
-     * When the sign-in is what is missing, the link comes back to this page, with the
+     * When the sign-in (or the right account) is what is missing, the link comes back to this page, with the
      * token and that same intent.
      * @returns {{ path: string, query: Object }}
      */
     signinLinkTo() {
       const redirect = peekPostAuthRedirect(this.config);
-      if (!this.signinRequired) return withRedirectQuery('/signin', redirect);
+      if (!this.signinRequired && !this.refused) return withRedirectQuery('/signin', redirect);
       const query = new URLSearchParams({ token: this.token, ...(redirect ? { redirect } : {}) });
       return withRedirectQuery('/signin', `/verify-email?${query}`);
     },
@@ -122,6 +127,7 @@ export default {
         this.signinRequired = true;
       } else {
         this.error = true;
+        this.refused = err?.response?.status === 400;
         this.errorMessage = sanitizeApiError(err, 'Verification failed. The token may be invalid or expired.', 'description');
       }
     } finally {
@@ -137,6 +143,15 @@ export default {
     }
   },
   methods: {
+    /**
+     * @desc Sign out, then go to the sign-in page, which comes back to this link.
+     * @returns {Promise<void>}
+     */
+    async switchAccount() {
+      const to = this.signinLinkTo;
+      await useAuthStore().signout(true);
+      this.$router.push(to);
+    },
     /**
      * @desc Redirect the signed-in user after a successful email verification.
      * - No org + orgs enabled (API and Vue module) → /organization-required
