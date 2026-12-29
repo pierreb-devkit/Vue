@@ -26,7 +26,7 @@
               </v-alert>
             </v-col>
           </v-row>
-          <p class="text-body-medium mt-6">
+          <p v-if="!loading" class="text-body-medium mt-6">
             <a v-if="refused" href="#" class="text-primary font-weight-bold text-decoration-none" @click.prevent="switchAccount">
               Sign in with another account
             </a>

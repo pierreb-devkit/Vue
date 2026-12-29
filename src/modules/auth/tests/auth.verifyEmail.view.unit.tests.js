@@ -209,6 +209,7 @@ describe('auth.verifyEmail.view', () => {
       await vi.dynamicImportSettled();
 
       expect(wrapper.vm.signinRequired).toBe(false);
+      expect(wrapper.find('a').exists()).toBe(false);
       cleared();
       await vi.dynamicImportSettled();
       expect(wrapper.vm.signinRequired).toBe(true);
