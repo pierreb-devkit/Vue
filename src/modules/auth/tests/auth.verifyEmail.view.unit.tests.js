@@ -185,6 +185,21 @@ describe('auth.verifyEmail.view', () => {
       expect(wrapper.vm.signinLinkTo.query.redirect).toBe('/verify-email?token=tok&redirect=%2Fpricing');
     });
 
+    it('never nests this page in its own return path when the link is opened twice', async () => {
+      localStorage.setItem('devkitPostAuthRedirect', JSON.stringify({ path: '/verify-email?token=tok&redirect=%2Fpricing', ts: Date.now() }));
+      storeMock.isLoggedIn = false;
+      const wrapper = mountView('tok');
+      await wrapper.vm.$nextTick();
+      expect(wrapper.vm.signinLinkTo.query.redirect).toBe('/verify-email?token=tok&redirect=%2Fpricing');
+    });
+
+    it('keeps the wanted page of its own address, for a second sign-in', async () => {
+      storeMock.isLoggedIn = false;
+      const wrapper = mountView('tok', { redirect: '/pricing' });
+      await wrapper.vm.$nextTick();
+      expect(wrapper.vm.signinLinkTo.query.redirect).toBe('/verify-email?token=tok&redirect=%2Fpricing');
+    });
+
     it('asks to sign in when the session is over on the server', async () => {
       verifyEmailMock.mockRejectedValueOnce(Object.assign(new Error('Unauthorized'), { response: { status: 401 } }));
       const wrapper = mountView('tok');
@@ -238,6 +253,20 @@ describe('auth.verifyEmail.view', () => {
       await vi.dynamicImportSettled();
 
       expect(wrapper.vm.$router.push).toHaveBeenCalledWith('/tasks');
+    });
+
+    it.each([
+      ['/verify-email?token=t', '/tasks'],
+      ['/verify-email?token=t&redirect=%2Fpricing', '/pricing'],
+    ])('never redirects to itself: %s goes to %s', async (stored, target) => {
+      localStorage.setItem('devkitPostAuthRedirect', JSON.stringify({ path: stored, ts: Date.now() }));
+      storeMock.user = { emailVerified: true, currentOrganization: { _id: '123' } };
+      verifyEmailMock.mockResolvedValueOnce({ message: 'Email verified' });
+      const wrapper = mountView('t');
+      await wrapper.vm.$nextTick();
+      await vi.dynamicImportSettled();
+
+      expect(wrapper.vm.$router.push).toHaveBeenCalledWith(target);
     });
 
     it('honors the redirect that came back through the sign-in', async () => {

@@ -47,8 +47,20 @@
 import { useTheme } from 'vuetify';
 import { useAuthStore } from '../stores/auth.store';
 import { isModuleActive } from '../../../lib/helpers/modules';
-import { peekPostAuthRedirect, resolvePostAuthRedirect, withRedirectQuery } from '../lib/postAuthRedirect';
+import { isSafeRedirect, peekPostAuthRedirect, resolvePostAuthRedirect, withRedirectQuery } from '../lib/postAuthRedirect';
 import { sanitizeApiError } from '../../../lib/helpers/apiError';
+/**
+ * @desc The page the person first wanted. The sign-in saves its return path, which is this
+ * very page when the link was opened before: read the wanted page inside it instead.
+ * @param {string|null} path - A safe redirect path, or null.
+ * @returns {string|null}
+ */
+const wantedPage = (path) => {
+  const url = path && new URL(path, window.location.origin);
+  if (!url || !/^\/verify-email(\/|$)/.test(url.pathname)) return path;
+  const inner = url.searchParams.get('redirect');
+  return isSafeRedirect(inner) ? wantedPage(inner) : null;
+};
 /**
  * Component definition.
  */
@@ -79,12 +91,13 @@ export default {
      * internal link instead of being silently lost. `signin.view.vue`'s
      * `created()` re-saves it from the query. Peeking never consumes the
      * record, so it still expires/clears normally if this link isn't used.
-     * When the sign-in (or the right account) is what is missing, the link comes back to this page, with the
-     * token and that same intent.
+     * When the sign-in (or the right account) is what is missing, the link comes back
+     * to this page, with the token and that same intent.
      * @returns {{ path: string, query: Object }}
      */
     signinLinkTo() {
-      const redirect = peekPostAuthRedirect(this.config);
+      const { redirect: carried } = this.$route.query;
+      const redirect = wantedPage(isSafeRedirect(carried) ? carried : peekPostAuthRedirect(this.config));
       if (!this.signinRequired && !this.refused) return withRedirectQuery('/signin', redirect);
       const query = new URLSearchParams({ token: this.token, ...(redirect ? { redirect } : {}) });
       return withRedirectQuery('/signin', `/verify-email?${query}`);
@@ -182,7 +195,7 @@ export default {
         // query is gone. Honor the one this page carried through the sign-in, else
         // the localStorage record saved by signup.view.vue (see postAuthRedirect.js);
         // fall back to config.sign.route.
-        const redirect = resolvePostAuthRedirect(this.config, this.$route.query.redirect);
+        const redirect = wantedPage(resolvePostAuthRedirect(this.config, this.$route.query.redirect));
         this.$router.push(redirect || this.config.sign.route);
       }
     },
