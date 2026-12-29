@@ -14,6 +14,13 @@ import model from '../../../lib/middlewares/model';
 const whitelists = ['title', 'description'];
 
 /**
+ * Counter of single-task loads: an answer that lands after a newer load or a reset is
+ * dropped, never written.
+ * @type {number}
+ */
+let taskRequestSeq = 0;
+
+/**
  * Store definition.
  */
 export const useTasksStore = defineStore('tasks', {
@@ -45,9 +52,10 @@ export const useTasksStore = defineStore('tasks', {
      */
     async getTask(params) {
       const api = apiBase();
+      const seq = ++taskRequestSeq;
       const res = await axios.get(`${api}/${config.api.endPoints.tasks}/${pathId(params.id)}`);
-      this.task = res.data.data;
-      return this.task;
+      if (seq === taskRequestSeq) this.task = res.data.data;
+      return res.data.data;
     },
 
     /**
@@ -89,7 +97,12 @@ export const useTasksStore = defineStore('tasks', {
       this.resetTask();
     },
 
+    /**
+     * @desc Clear the current task and drop the answer of a load still running.
+     * @returns {void}
+     */
     resetTask() {
+      taskRequestSeq += 1;
       this.task = {
         title: '',
         description: '',
