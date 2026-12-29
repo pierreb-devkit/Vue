@@ -166,7 +166,7 @@ export const useOrganizationsStore = defineStore('organizations', {
       if (perPage) query.set('perPage', perPage);
       if (search) query.set('search', search);
       const qs = query.toString();
-      const url = `${api}/organizations/${organizationId}/members${qs ? `?${qs}` : ''}`;
+      const url = `${api}/organizations/${pathId(organizationId)}/members${qs ? `?${qs}` : ''}`;
       const res = await axios.get(url);
       this.members = res.data.data;
       return this.members;
