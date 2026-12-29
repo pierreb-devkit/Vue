@@ -52,7 +52,7 @@ export const useHomeStore = defineStore('home', {
       const api = apiBase();
 
       try {
-        const pages = await axios.get(`${api}/${config.api.endPoints.home}/pages/${name}`);
+        const pages = await axios.get(`${api}/${config.api.endPoints.home}/pages/${encodeURIComponent(name)}`);
         this.contents = pages.data.data.map((item) => {
           const firstLine = item.markdown.split('\n')[0];
           return {

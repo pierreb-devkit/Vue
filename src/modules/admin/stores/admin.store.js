@@ -5,6 +5,7 @@ import { defineStore } from 'pinia';
 import { assign } from 'lodash-es';
 import axios from '../../../lib/services/axios';
 import { apiBase } from '../../../lib/services/config';
+import { pathId } from '../../../lib/services/apiUrl';
 import model from '../../../lib/middlewares/model';
 import { createLogger } from '../../../lib/helpers/logger';
 import { sanitizeApiError } from '../../../lib/helpers/apiError';
@@ -64,7 +65,7 @@ export const useAdminStore = defineStore('admin', {
     async getUser(params) {
       this.error = null;
       try {
-        const res = await axios.get(`${apiBase()}/admin/users/${params.id}`);
+        const res = await axios.get(`${apiBase()}/admin/users/${pathId(params.id)}`);
         this.user = res.data.data;
       } catch (err) {
         this.error = sanitizeApiError(err, undefined, 'description');
@@ -87,7 +88,7 @@ export const useAdminStore = defineStore('admin', {
       this.error = null;
       try {
         const obj = model.clean(formData || {}, whitelists);
-        const res = await axios.put(`${apiBase()}/admin/users/${params.id}`, obj);
+        const res = await axios.put(`${apiBase()}/admin/users/${pathId(params.id)}`, obj);
         assign(this.user, res.data.data);
       } catch (err) {
         this.error = sanitizeApiError(err, undefined, 'description');
@@ -99,7 +100,7 @@ export const useAdminStore = defineStore('admin', {
     async deleteUser(params) {
       this.error = null;
       try {
-        await axios.delete(`${apiBase()}/admin/users/${params.id}`);
+        await axios.delete(`${apiBase()}/admin/users/${pathId(params.id)}`);
         this.resetUser();
       } catch (err) {
         this.error = sanitizeApiError(err, undefined, 'description');

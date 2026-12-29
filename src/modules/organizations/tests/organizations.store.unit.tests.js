@@ -942,4 +942,20 @@ describe('Organizations Store', () => {
       expect(store.adminPendingRequests).toEqual([]);
     });
   });
+
+  it.each([
+    ['fetchOrganization', ['a/b']],
+    ['fetchMembers', ['a/b']],
+    ['updateOrganization', ['a/b', {}]],
+    ['deleteOrganization', ['a/b']],
+    ['switchOrganization', ['a/b']],
+    ['changeMemberRole', ['org1', 'a/b', 'admin']],
+    ['removeMember', ['org1', 'a/b']],
+    ['approveRequest', ['org1', 'a/b']],
+    ['rejectRequest', ['org1', 'a/b']],
+    ['revokeEmailInvitation', ['org1', 'a/b']],
+  ])('%s sends no request for an invalid id', async (action, args) => {
+    await expect(useOrganizationsStore()[action](...args)).rejects.toThrow('Invalid id');
+    ['get', 'post', 'put', 'delete'].forEach((method) => expect(axios[method]).not.toHaveBeenCalled());
+  });
 });

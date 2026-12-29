@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { mount, flushPromises } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
+import { reactive } from 'vue';
 import { createVuetify } from 'vuetify';
 
 /**
@@ -243,5 +244,50 @@ describe('task.view — save flag on user action (T6)', () => {
 
     // For a new task (no id), save should remain null until user edits
     expect(wrapper.vm.save).toBeNull();
+  });
+});
+
+describe('task.view — actions need the loaded task', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia());
+    vi.clearAllMocks();
+    mockTask.title = 'My Task';
+    mockTask.description = 'My Description';
+  });
+
+  it('shows Save and Delete for the task named by the route', async () => {
+    mockTask.id = 'task-123';
+    const wrapper = mountView({ id: 'task-123' });
+    await flushPromises();
+    expect(wrapper.text()).toContain('Delete');
+    expect(wrapper.text()).toContain('Save');
+  });
+
+  it('hides them and sends nothing when another task is loaded', async () => {
+    mockTask.id = 'task-456';
+    const wrapper = mountView({ id: 'task-123' });
+    await flushPromises();
+    expect(wrapper.text()).not.toContain('Delete');
+    expect(wrapper.text()).not.toContain('Save');
+    await wrapper.vm.update();
+    await wrapper.vm.remove();
+    expect(updateTaskMock).not.toHaveBeenCalled();
+    expect(deleteTaskMock).not.toHaveBeenCalled();
+  });
+
+  it('loads the new task when the route moves to another one', async () => {
+    mockTask.id = 'task-123';
+    const route = reactive({ params: { id: 'task-123' } });
+    mount(TaskView, {
+      global: {
+        plugins: [createVuetify(), createPinia()],
+        mocks: { config: mockConfig, $route: route, $router: { push: mockPush } },
+        stubs: { RouterLink: true },
+      },
+    });
+    await flushPromises();
+    route.params.id = 'task-456';
+    await flushPromises();
+    expect(getTaskMock.mock.calls).toEqual([[{ id: 'task-123' }], [{ id: 'task-456' }]]);
   });
 });

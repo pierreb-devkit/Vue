@@ -30,12 +30,17 @@ vi.mock('../../../lib/helpers/ability', () => ({
   },
 }));
 
+const mockFetchOrganization = vi.hoisted(() => vi.fn());
+const mockDeleteOrganization = vi.hoisted(() => vi.fn());
+const mockUpdateOrganization = vi.hoisted(() => vi.fn());
+
 vi.mock('../stores/organizations.store', () => ({
   useOrganizationsStore: () => ({
     viewedOrganization: { _id: 'abc123', name: 'Acme', description: '' },
     resetOrganization: vi.fn(),
-    fetchOrganization: vi.fn().mockResolvedValue(),
-    deleteOrganization: vi.fn().mockResolvedValue(),
+    fetchOrganization: mockFetchOrganization,
+    deleteOrganization: mockDeleteOrganization,
+    updateOrganization: mockUpdateOrganization,
   }),
 }));
 
@@ -424,6 +429,42 @@ describe('organization.general.tab.vue — native sections (C3, email-invite rem
     expect(result).toBeUndefined();
 
     vi.unstubAllGlobals();
+  });
+});
+
+// ── Actions need the loaded organization (the store mock holds `abc123`) ──────
+
+describe('organization screens — actions need the loaded organization', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia());
+  });
+
+  it('shows Delete and Save, and sends them, for the organization named by the route', async () => {
+    const layout = mountLayout('abc123');
+    expect(layout.text()).toContain('Delete');
+    await layout.vm.remove();
+    expect(mockDeleteOrganization).toHaveBeenCalledWith('abc123');
+    expect(mountGeneralTab('abc123').text()).toContain('Save Changes');
+  });
+
+  it('stays on screen when the organization cannot be loaded', async () => {
+    mockFetchOrganization.mockRejectedValue(new Error('Invalid id'));
+    const layout = mountLayout('org-other');
+    await expect(layout.vm.loadOrganization()).resolves.toBeUndefined();
+    expect(mockFetchOrganization).toHaveBeenCalledWith('org-other');
+  });
+
+  it('hides them and sends nothing when another organization is loaded', async () => {
+    const layout = mountLayout('org-other');
+    expect(layout.findAll('button').some((b) => b.text().includes('Delete'))).toBe(false);
+    await layout.vm.remove();
+    expect(mockDeleteOrganization).not.toHaveBeenCalled();
+
+    const tab = mountGeneralTab('org-other');
+    expect(tab.text()).not.toContain('Save Changes');
+    expect(tab.html()).not.toContain('members-stub');
+    await tab.vm.update();
+    expect(mockUpdateOrganization).not.toHaveBeenCalled();
   });
 });
 

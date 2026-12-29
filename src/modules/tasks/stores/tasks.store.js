@@ -5,12 +5,20 @@ import { defineStore } from 'pinia';
 import { assign } from 'lodash-es';
 import axios from '../../../lib/services/axios';
 import config, { apiBase } from '../../../lib/services/config';
+import { pathId } from '../../../lib/services/apiUrl';
 import model from '../../../lib/middlewares/model';
 
 /**
  * Whitelists.
  */
 const whitelists = ['title', 'description'];
+
+/**
+ * Counter of single-task loads: an answer that lands after a newer load or a reset is
+ * dropped, never written.
+ * @type {number}
+ */
+let taskRequestSeq = 0;
 
 /**
  * Store definition.
@@ -44,9 +52,10 @@ export const useTasksStore = defineStore('tasks', {
      */
     async getTask(params) {
       const api = apiBase();
-      const res = await axios.get(`${api}/${config.api.endPoints.tasks}/${params.id}`);
-      this.task = res.data.data;
-      return this.task;
+      const seq = ++taskRequestSeq;
+      const res = await axios.get(`${api}/${config.api.endPoints.tasks}/${pathId(params.id)}`);
+      if (seq === taskRequestSeq) this.task = res.data.data;
+      return res.data.data;
     },
 
     /**
@@ -71,7 +80,7 @@ export const useTasksStore = defineStore('tasks', {
     async updateTask(params) {
       const api = apiBase();
       const obj = model.clean(this.task, whitelists);
-      const res = await axios.put(`${api}/${config.api.endPoints.tasks}/${params.id}`, obj);
+      const res = await axios.put(`${api}/${config.api.endPoints.tasks}/${pathId(params.id)}`, obj);
       assign(this.task, res.data.data);
       return this.task;
     },
@@ -84,11 +93,16 @@ export const useTasksStore = defineStore('tasks', {
      */
     async deleteTask(params) {
       const api = apiBase();
-      await axios.delete(`${api}/${config.api.endPoints.tasks}/${params.id}`);
+      await axios.delete(`${api}/${config.api.endPoints.tasks}/${pathId(params.id)}`);
       this.resetTask();
     },
 
+    /**
+     * @desc Clear the current task and drop the answer of a load still running.
+     * @returns {void}
+     */
     resetTask() {
+      taskRequestSeq += 1;
       this.task = {
         title: '',
         description: '',

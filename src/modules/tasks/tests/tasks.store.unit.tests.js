@@ -222,4 +222,34 @@ describe('Tasks Store', () => {
       expect(tasksStore.task).toMatchObject({ id: '999', title: 'To Delete' });
     });
   });
+
+  it.each(['getTask', 'updateTask', 'deleteTask'])('%s sends no request for an invalid id', async (action) => {
+    await expect(useTasksStore()[action]({ id: 'a/b' })).rejects.toThrow('Invalid id');
+    expect(axios.get).not.toHaveBeenCalled();
+    expect(axios.put).not.toHaveBeenCalled();
+    expect(axios.delete).not.toHaveBeenCalled();
+  });
+
+  it('drops the answer of an older load that lands late', async () => {
+    const store = useTasksStore();
+    let answerOld;
+    axios.get.mockReturnValueOnce(new Promise((resolve) => { answerOld = resolve; }));
+    axios.get.mockResolvedValueOnce({ data: { data: { id: 'b', title: 'B' } } });
+    const old = store.getTask({ id: 'a' });
+    await store.getTask({ id: 'b' });
+    answerOld({ data: { data: { id: 'a', title: 'A' } } });
+    await old;
+    expect(store.task.id).toBe('b');
+  });
+
+  it('drops the answer of a load that lands after a reset', async () => {
+    const store = useTasksStore();
+    let answer;
+    axios.get.mockReturnValueOnce(new Promise((resolve) => { answer = resolve; }));
+    const load = store.getTask({ id: 'a' });
+    store.resetTask();
+    answer({ data: { data: { id: 'a', title: 'A' } } });
+    await load;
+    expect(store.task.id).toBeUndefined();
+  });
 });

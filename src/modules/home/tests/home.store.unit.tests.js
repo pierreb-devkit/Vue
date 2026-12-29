@@ -145,6 +145,12 @@ describe('Home Store', () => {
   });
 
   describe('getPages', () => {
+    it('should encode the page name in the request path', async () => {
+      axios.get.mockResolvedValueOnce({ data: { data: [] } });
+      await useHomeStore().getPages('a/b');
+      expect(axios.get).toHaveBeenCalledWith(expect.stringMatching(/\/pages\/a%2Fb$/));
+    });
+
     it('should fetch and transform page data with banner', async () => {
       const homeStore = useHomeStore();
       const mockPagesData = {

@@ -5,6 +5,7 @@ import { defineStore } from 'pinia';
 import posthog from 'posthog-js';
 import axios from '../../../lib/services/axios';
 import { apiBase } from '../../../lib/services/config';
+import { pathId } from '../../../lib/services/apiUrl';
 import { useAuthStore } from '../../auth/stores/auth.store';
 import { updateAbilities } from '../../../lib/helpers/ability';
 import { capture } from '../../../lib/helpers/analytics';
@@ -60,7 +61,7 @@ export const useOrganizationsStore = defineStore('organizations', {
      */
     async fetchOrganization(organizationId) {
       const api = apiBase();
-      const res = await axios.get(`${api}/organizations/${organizationId}`);
+      const res = await axios.get(`${api}/organizations/${pathId(organizationId)}`);
       this.viewedOrganization = res.data.data;
       return this.viewedOrganization;
     },
@@ -88,7 +89,7 @@ export const useOrganizationsStore = defineStore('organizations', {
      */
     async updateOrganization(organizationId, data) {
       const api = apiBase();
-      const res = await axios.put(`${api}/organizations/${organizationId}`, data);
+      const res = await axios.put(`${api}/organizations/${pathId(organizationId)}`, data);
       const updated = res.data.data;
       this.viewedOrganization = updated;
       this.organizations = this.organizations.map((org) => ((org.id === organizationId || org._id === organizationId) ? updated : org));
@@ -105,7 +106,7 @@ export const useOrganizationsStore = defineStore('organizations', {
      */
     async deleteOrganization(organizationId) {
       const api = apiBase();
-      await axios.delete(`${api}/organizations/${organizationId}`);
+      await axios.delete(`${api}/organizations/${pathId(organizationId)}`);
       this.adminPendingRequests = this.adminPendingRequests.filter(
         (request) => request.organizationId !== organizationId,
       );
@@ -130,7 +131,7 @@ export const useOrganizationsStore = defineStore('organizations', {
      */
     async switchOrganization(organizationId, { silent = false } = {}) {
       const api = apiBase();
-      const res = await axios.post(`${api}/organizations/${organizationId}/switch`, undefined, { __silent: silent });
+      const res = await axios.post(`${api}/organizations/${pathId(organizationId)}/switch`, undefined, { __silent: silent });
       const result = res.data.data || {};
       this.currentOrganization =
         this.organizations.find((org) => org.id === organizationId || org._id === organizationId)
@@ -165,7 +166,7 @@ export const useOrganizationsStore = defineStore('organizations', {
       if (perPage) query.set('perPage', perPage);
       if (search) query.set('search', search);
       const qs = query.toString();
-      const url = `${api}/organizations/${organizationId}/members${qs ? `?${qs}` : ''}`;
+      const url = `${api}/organizations/${pathId(organizationId)}/members${qs ? `?${qs}` : ''}`;
       const res = await axios.get(url);
       this.members = res.data.data;
       return this.members;
@@ -180,7 +181,7 @@ export const useOrganizationsStore = defineStore('organizations', {
      */
     async changeMemberRole(organizationId, memberId, role) {
       const api = apiBase();
-      const res = await axios.put(`${api}/organizations/${organizationId}/members/${memberId}`, { role });
+      const res = await axios.put(`${api}/organizations/${pathId(organizationId)}/members/${pathId(memberId)}`, { role });
       // Update member in local state
       const index = this.members.findIndex((m) => m.id === memberId || m._id === memberId);
       if (index !== -1) {
@@ -197,7 +198,7 @@ export const useOrganizationsStore = defineStore('organizations', {
      */
     async removeMember(organizationId, memberId) {
       const api = apiBase();
-      await axios.delete(`${api}/organizations/${organizationId}/members/${memberId}`);
+      await axios.delete(`${api}/organizations/${pathId(organizationId)}/members/${pathId(memberId)}`);
       this.members = this.members.filter((m) => m.id !== memberId && m._id !== memberId);
     },
 
@@ -208,7 +209,7 @@ export const useOrganizationsStore = defineStore('organizations', {
      */
     async leaveOrganization(organizationId) {
       const api = apiBase();
-      await axios.post(`${api}/organizations/${organizationId}/leave`);
+      await axios.post(`${api}/organizations/${pathId(organizationId)}/leave`);
       this.organizations = this.organizations.filter((org) => org.id !== organizationId && org._id !== organizationId);
       this.adminPendingRequests = this.adminPendingRequests.filter(
         (request) => request.organizationId !== organizationId,
@@ -238,7 +239,7 @@ export const useOrganizationsStore = defineStore('organizations', {
      */
     async createJoinRequest(organizationId) {
       const api = apiBase();
-      const res = await axios.post(`${api}/organizations/${organizationId}/requests`);
+      const res = await axios.post(`${api}/organizations/${pathId(organizationId)}/requests`);
       return res.data.data;
     },
 
@@ -249,7 +250,7 @@ export const useOrganizationsStore = defineStore('organizations', {
      */
     async fetchPendingRequests(organizationId) {
       const api = apiBase();
-      const res = await axios.get(`${api}/organizations/${organizationId}/requests`);
+      const res = await axios.get(`${api}/organizations/${pathId(organizationId)}/requests`);
       return res.data.data || [];
     },
 
@@ -261,7 +262,7 @@ export const useOrganizationsStore = defineStore('organizations', {
      */
     async approveRequest(organizationId, requestId) {
       const api = apiBase();
-      const res = await axios.put(`${api}/organizations/${organizationId}/requests/${requestId}/approve`);
+      const res = await axios.put(`${api}/organizations/${pathId(organizationId)}/requests/${pathId(requestId)}/approve`);
       this.fetchAdminPendingRequests().catch(() => {});
       return res.data.data;
     },
@@ -274,7 +275,7 @@ export const useOrganizationsStore = defineStore('organizations', {
      */
     async rejectRequest(organizationId, requestId) {
       const api = apiBase();
-      const res = await axios.put(`${api}/organizations/${organizationId}/requests/${requestId}/reject`);
+      const res = await axios.put(`${api}/organizations/${pathId(organizationId)}/requests/${pathId(requestId)}/reject`);
       this.fetchAdminPendingRequests().catch(() => {});
       return res.data.data;
     },
@@ -319,7 +320,7 @@ export const useOrganizationsStore = defineStore('organizations', {
     async searchUserByEmail(organizationId, email) {
       const api = apiBase();
       const query = new URLSearchParams({ email: (email || '').trim() });
-      const res = await axios.get(`${api}/organizations/${organizationId}/members/search?${query.toString()}`);
+      const res = await axios.get(`${api}/organizations/${pathId(organizationId)}/members/search?${query.toString()}`);
       return res.data.data || null;
     },
 
@@ -337,7 +338,7 @@ export const useOrganizationsStore = defineStore('organizations', {
     async addMember(organizationId, { email, id }, role) {
       const api = apiBase();
       const body = { email, ...(id ? { userId: id } : {}), ...(role ? { role } : {}) };
-      const res = await axios.post(`${api}/organizations/${organizationId}/members`, body);
+      const res = await axios.post(`${api}/organizations/${pathId(organizationId)}/members`, body);
       capture('org_member_added', { organization_id: organizationId, role: role || 'member' });
       return res.data.data;
     },
@@ -352,7 +353,7 @@ export const useOrganizationsStore = defineStore('organizations', {
     async fetchEmailInvitations(organizationId) {
       const api = apiBase();
       const seq = ++invitationsRequestSeq;
-      const res = await axios.get(`${api}/organizations/${organizationId}/invitations`);
+      const res = await axios.get(`${api}/organizations/${pathId(organizationId)}/invitations`);
       // A newer fetch started meanwhile: only the latest request writes.
       if (seq !== invitationsRequestSeq) return this.emailInvitations;
       this.emailInvitations = res.data.data || [];
@@ -371,7 +372,7 @@ export const useOrganizationsStore = defineStore('organizations', {
     async inviteEmail(organizationId, email, role) {
       const api = apiBase();
       const body = { email: (email || '').trim(), ...(role ? { role } : {}) };
-      const res = await axios.post(`${api}/organizations/${organizationId}/invitations`, body);
+      const res = await axios.post(`${api}/organizations/${pathId(organizationId)}/invitations`, body);
       capture('invitation_created', { source: 'organization', organization_id: organizationId, role: role || 'member' });
       return res.data.data;
     },
@@ -384,7 +385,7 @@ export const useOrganizationsStore = defineStore('organizations', {
      */
     async resendEmailInvitation(organizationId, invitationId) {
       const api = apiBase();
-      const res = await axios.post(`${api}/organizations/${organizationId}/invitations/${invitationId}/resend`);
+      const res = await axios.post(`${api}/organizations/${pathId(organizationId)}/invitations/${pathId(invitationId)}/resend`);
       return res.data.data;
     },
 
@@ -398,7 +399,7 @@ export const useOrganizationsStore = defineStore('organizations', {
      */
     async getEmailInvitationLink(organizationId, invitationId) {
       const api = apiBase();
-      const res = await axios.post(`${api}/organizations/${organizationId}/invitations/${invitationId}/link`, undefined, { __silent: true });
+      const res = await axios.post(`${api}/organizations/${pathId(organizationId)}/invitations/${pathId(invitationId)}/link`, undefined, { __silent: true });
       return res.data.data.url;
     },
 
@@ -410,7 +411,7 @@ export const useOrganizationsStore = defineStore('organizations', {
      */
     async revokeEmailInvitation(organizationId, invitationId) {
       const api = apiBase();
-      await axios.delete(`${api}/organizations/${organizationId}/invitations/${invitationId}`);
+      await axios.delete(`${api}/organizations/${pathId(organizationId)}/invitations/${pathId(invitationId)}`);
       this.emailInvitations = this.emailInvitations.filter((inv) => inv.id !== invitationId && inv._id !== invitationId);
     },
 
@@ -439,7 +440,7 @@ export const useOrganizationsStore = defineStore('organizations', {
      */
     async acceptMembership(membershipId) {
       const api = apiBase();
-      const res = await axios.put(`${api}/membership-requests/${membershipId}/accept`);
+      const res = await axios.put(`${api}/membership-requests/${pathId(membershipId)}/accept`);
       this.pendingInvitations = this.pendingInvitations.filter(
         (inv) => inv.id !== membershipId && inv._id !== membershipId,
       );
@@ -473,7 +474,7 @@ export const useOrganizationsStore = defineStore('organizations', {
      */
     async declineMembership(membershipId) {
       const api = apiBase();
-      const res = await axios.delete(`${api}/membership-requests/${membershipId}`);
+      const res = await axios.delete(`${api}/membership-requests/${pathId(membershipId)}`);
       this.pendingInvitations = this.pendingInvitations.filter(
         (inv) => inv.id !== membershipId && inv._id !== membershipId,
       );

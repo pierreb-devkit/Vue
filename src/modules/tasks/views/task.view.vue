@@ -3,11 +3,11 @@
     <!-- Header -->
     <PageHeader icon="fa-solid fa-check" :title="task.title || 'New Task'" title-class="text-capitalize">
       <template #actions>
-        <v-btn v-if="task.id" color="error" variant="tonal" :class="config.vuetify.theme.rounded" class="text-none text-body-medium mr-2" @click="remove">
+        <v-btn v-if="loaded" color="error" variant="tonal" :class="config.vuetify.theme.rounded" class="text-none text-body-medium mr-2" @click="remove">
           <v-icon icon="fa-solid fa-trash" size="small" class="mr-2"></v-icon>
           Delete
         </v-btn>
-        <v-btn v-if="task.id" :disabled="!save" color="primary" variant="flat" :class="config.vuetify.theme.rounded" class="text-none text-body-medium" @click="update()">
+        <v-btn v-if="loaded" :disabled="!save" color="primary" variant="flat" :class="config.vuetify.theme.rounded" class="text-none text-body-medium" @click="update()">
           <v-icon icon="fa-solid fa-save" size="small" class="mr-2"></v-icon>
           Save
         </v-btn>
@@ -24,7 +24,7 @@
                 <v-text-field v-model="description" :rules="[rules.required]" label="Description" required></v-text-field>
               </v-col>
             </v-row>
-            <v-row v-if="!task.id">
+            <v-row v-if="!id && !task.id">
               <v-btn :disabled="!valid" color="success" class="mr-4" @click="create">Validate</v-btn>
             </v-row>
           </v-form>
@@ -41,6 +41,7 @@
  */
 import { useTheme } from 'vuetify';
 import { required } from '../../../lib/helpers/rules';
+import { isRecord } from '../../../lib/services/apiUrl';
 import { useTasksStore } from '../stores/tasks.store';
 import taskComponent from '../components/task.component.vue';
 import PageHeader from '../../core/components/core.pageHeader.component.vue';
@@ -58,7 +59,6 @@ export default {
     return {
       theme,
       // vue
-      id: this.$route.params.id ? this.$route.params.id : null,
       save: null,
       // Description
       valid: false,
@@ -70,12 +70,27 @@ export default {
     };
   },
   computed: {
+    /**
+     * @desc The task id the route names, or null on the create page.
+     * @returns {string|null}
+     */
+    id() {
+      return this.$route.params.id || null;
+    },
     themeName() {
       return this.theme.name;
     },
     task() {
       const tasksStore = useTasksStore();
       return tasksStore.task;
+    },
+    /**
+     * @desc True once the task on screen is the one the route names. Save and
+     *       Delete show only then.
+     * @returns {boolean}
+     */
+    loaded() {
+      return isRecord(this.task, this.id);
     },
     result() {
       const tasksStore = useTasksStore();
@@ -102,21 +117,39 @@ export default {
       },
     },
   },
+  watch: {
+    /**
+     * @desc Load the new task when the route id changes (component instance reuse).
+     * @returns {Promise<void>}
+     */
+    async id() {
+      await this.loadTask();
+    },
+  },
+  /**
+   * @desc Load the task on first display.
+   * @returns {Promise<void>}
+   */
   async created() {
-    const tasksStore = useTasksStore();
-    if (this.id) {
+    await this.loadTask();
+  },
+  methods: {
+    /**
+     * @desc Reset the task and fetch the one the route names, if any.
+     * @returns {Promise<void>}
+     */
+    async loadTask() {
+      const tasksStore = useTasksStore();
       tasksStore.resetTask();
+      this.save = null;
+      if (!this.id) return;
       try {
         await tasksStore.getTask({ id: this.id });
         this.save = false;
       } catch {
         // The axios interceptor shows the error snackbar.
       }
-    } else {
-      tasksStore.resetTask();
-    }
-  },
-  methods: {
+    },
     async create() {
       const form = await this.$refs.form.validate();
       if (form.valid) {
@@ -131,6 +164,7 @@ export default {
       }
     },
     async update() {
+      if (!this.loaded) return;
       const form = await this.$refs.form.validate();
       if (form.valid) {
         const tasksStore = useTasksStore();
@@ -144,6 +178,7 @@ export default {
       }
     },
     async remove() {
+      if (!this.loaded) return;
       const form = await this.$refs.form.validate();
       if (form.valid) {
         const tasksStore = useTasksStore();

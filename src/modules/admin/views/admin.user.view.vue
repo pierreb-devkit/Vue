@@ -5,7 +5,7 @@
         <v-card color="surface" class="pa-6">
           <div class="d-flex align-center justify-end mb-4">
             <v-btn
-              v-if="id"
+              v-if="loaded"
               color="error"
               variant="tonal"
               :class="config.vuetify.theme.rounded"
@@ -15,14 +15,14 @@
               <v-icon icon="fa-solid fa-trash" size="small" class="mr-2"></v-icon>Delete
             </v-btn>
           </div>
-          <accountUserProfileComponent :user="user" @save="update" @avatar-uploaded="onAvatarUploaded" />
+          <accountUserProfileComponent v-if="loaded" :user="user" @save="update" @avatar-uploaded="onAvatarUploaded" />
         </v-card>
       </v-col>
     </v-row>
     <coreConfirmDialog
       v-model="removeConfirm"
       title="Delete this user?"
-      message="Are you sure you want to delete this user? This action cannot be undone."
+      :message="`Are you sure you want to delete ${userLabel}? This action cannot be undone.`"
       confirm-label="Delete"
       confirm-color="error"
       :loading="removing"
@@ -33,6 +33,7 @@
 
 <script>
 import { useAdminStore } from '../stores/admin.store';
+import { isRecord } from '../../../lib/services/apiUrl';
 import accountUserProfileComponent from '../../users/components/user.profile.component.vue';
 import coreConfirmDialog from '../../core/components/core.confirmDialog.component.vue';
 
@@ -56,6 +57,23 @@ export default {
      */
     user() {
       return useAdminStore().user;
+    },
+    /**
+     * @desc True once the user on screen is the one the route names. The form and
+     *       the Delete button show only then.
+     * @returns {boolean}
+     */
+    loaded() {
+      return isRecord(this.user, this.id);
+    },
+    /**
+     * @desc Name and email of the loaded user, shown in the delete confirmation.
+     * @returns {string}
+     */
+    userLabel() {
+      const name = [this.user?.firstName, this.user?.lastName].filter(Boolean).join(' ');
+      const email = this.user?.email || '';
+      return name && email ? `${name} (${email})` : name || email || 'this user';
     },
   },
   watch: {
@@ -120,6 +138,7 @@ export default {
      * @returns {Promise<void>}
      */
     async update(formData) {
+      if (!this.loaded) return;
       try {
         await useAdminStore().updateUser({ id: this.id }, formData);
       } catch {
@@ -139,7 +158,7 @@ export default {
      * @returns {Promise<void>}
      */
     async remove() {
-      if (this.removing) return;
+      if (this.removing || !this.loaded) return;
       this.removing = true;
       try {
         await useAdminStore().deleteUser({ id: this.id });

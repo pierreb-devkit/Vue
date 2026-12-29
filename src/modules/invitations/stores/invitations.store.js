@@ -4,6 +4,7 @@
 import { defineStore } from 'pinia';
 import axios from '../../../lib/services/axios';
 import { apiBase } from '../../../lib/services/config';
+import { pathId } from '../../../lib/services/apiUrl';
 import { capture } from '../../../lib/helpers/analytics';
 import { createLogger } from '../../../lib/helpers/logger';
 import { sanitizeApiError } from '../../../lib/helpers/apiError';
@@ -94,7 +95,7 @@ export const useInvitationsStore = defineStore('invitations', {
     async resendInvitation(id) {
       this.error = null;
       try {
-        const res = await axios.post(`${apiBase()}/invitations/${id}/resend`);
+        const res = await axios.post(`${apiBase()}/invitations/${pathId(id)}/resend`);
         return res.data.data;
       } catch (err) {
         this.error = sanitizeApiError(err, 'Could not resend the invitation. Please try again.', 'description');
@@ -111,7 +112,7 @@ export const useInvitationsStore = defineStore('invitations', {
     async deleteInvitation(id) {
       this.error = null;
       try {
-        await axios.delete(`${apiBase()}/invitations/${id}`);
+        await axios.delete(`${apiBase()}/invitations/${pathId(id)}`);
       } catch (err) {
         this.error = sanitizeApiError(err, 'Could not revoke the invitation. Please try again.', 'description');
         logger.error(err);

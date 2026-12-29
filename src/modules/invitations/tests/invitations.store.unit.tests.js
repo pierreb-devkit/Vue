@@ -204,4 +204,12 @@ describe('invitations store', () => {
     expect(consoleErrorSpy).toHaveBeenCalled();
     consoleErrorSpy.mockRestore();
   });
+
+  it('sends no request for an invalid invitation id', async () => {
+    const store = useInvitationsStore();
+    await expect(store.resendInvitation('a/b')).rejects.toThrow('Invalid id');
+    await expect(store.deleteInvitation('a/b')).rejects.toThrow('Invalid id');
+    expect(axios.post).not.toHaveBeenCalled();
+    expect(axios.delete).not.toHaveBeenCalled();
+  });
 });
