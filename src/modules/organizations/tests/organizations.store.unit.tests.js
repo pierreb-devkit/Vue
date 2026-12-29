@@ -945,6 +945,7 @@ describe('Organizations Store', () => {
 
   it.each([
     ['fetchOrganization', ['a/b']],
+    ['fetchMembers', ['a/b']],
     ['updateOrganization', ['a/b', {}]],
     ['deleteOrganization', ['a/b']],
     ['switchOrganization', ['a/b']],
