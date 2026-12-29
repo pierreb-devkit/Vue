@@ -4,6 +4,17 @@ Breaking changes and upgrade notes for downstream projects.
 
 ---
 
+## Ids are checked before they go into an API path (2026-12-29)
+
+`src/lib/services/apiUrl.js` has two new helpers, used by every stack store and detail page:
+
+- `pathId(id)` returns the id when it is one path segment (letters, digits, `_`, `-`) and throws `Invalid id` otherwise, so no request is sent.
+- `isRecord(record, id)` is true when the loaded record is the one the route names. Save and Delete show only then.
+
+Action for your own modules: wrap each id you put in an API path (`${apiBase()}/things/${pathId(params.id)}`), and show Save and Delete behind `isRecord(this.thing, this.$route.params.id)`. A test that mounts a stack detail page needs a record whose id equals the route id.
+
+---
+
 ## Pages and the video player load when needed (2026-12-25, #5060)
 
 Every stack page but the home and not-found pages, and Video.js, are loaded on first use. A tab opened before a release loads the page for real when its file is gone. No action, except:

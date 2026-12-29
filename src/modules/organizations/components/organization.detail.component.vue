@@ -14,7 +14,7 @@
         </template>
         <template #actions>
           <v-btn
-            v-if="viewedOrganization && canManage"
+            v-if="loaded && canManage"
             color="error"
             variant="tonal"
             class="text-none text-body-medium mr-2"
@@ -55,6 +55,7 @@
 import { subject } from '@casl/ability';
 import { useRoute } from 'vue-router';
 import { ability } from '../../../lib/helpers/ability';
+import { isRecord } from '../../../lib/services/apiUrl';
 import { useOrganizationsStore } from '../stores/organizations.store';
 import CorePageHeaderTabs from '../../core/components/core.pageHeaderTabs.component.vue';
 import orgAvatarComponent from '../../core/components/org.avatar.component.vue';
@@ -100,6 +101,14 @@ export default {
     viewedOrganization() {
       return useOrganizationsStore().viewedOrganization;
     },
+    /**
+     * @desc True once the organization on screen is the one the route names.
+     *       Delete shows only then.
+     * @returns {boolean}
+     */
+    loaded() {
+      return isRecord(this.viewedOrganization, this.resolvedOrganizationId);
+    },
     canManage() {
       if (ability && ability.rules && ability.rules.length > 0) {
         return ability.can('update', subject('Organization', { _id: this.resolvedOrganizationId }));
@@ -130,7 +139,7 @@ export default {
     /**
      * @desc Organization name used as the typed-confirmation target for the
      *       delete dialog. The delete trigger button is already gated by
-     *       `v-if="viewedOrganization && canManage"`, so `confirmDelete` can
+     *       `v-if="loaded && canManage"`, so `confirmDelete` can
      *       only become true once the org is loaded and this value is non-empty.
      *       Falls back to '' as a safety net (coreConfirmDialog treats an empty
      *       confirmText as no typed gate, but the trigger guard prevents that
@@ -171,6 +180,7 @@ export default {
      * @returns {Promise<void>}
      */
     async remove() {
+      if (!this.loaded) return;
       const organizationsStore = useOrganizationsStore();
       try {
         await organizationsStore.deleteOrganization(this.resolvedOrganizationId);

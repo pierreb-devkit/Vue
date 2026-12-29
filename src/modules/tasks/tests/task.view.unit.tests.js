@@ -245,3 +245,32 @@ describe('task.view — save flag on user action (T6)', () => {
     expect(wrapper.vm.save).toBeNull();
   });
 });
+
+describe('task.view — actions need the loaded task', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia());
+    vi.clearAllMocks();
+    mockTask.title = 'My Task';
+    mockTask.description = 'My Description';
+  });
+
+  it('shows Save and Delete for the task named by the route', async () => {
+    mockTask.id = 'task-123';
+    const wrapper = mountView({ id: 'task-123' });
+    await flushPromises();
+    expect(wrapper.text()).toContain('Delete');
+    expect(wrapper.text()).toContain('Save');
+  });
+
+  it('hides them and sends nothing when another task is loaded', async () => {
+    mockTask.id = 'task-456';
+    const wrapper = mountView({ id: 'task-123' });
+    await flushPromises();
+    expect(wrapper.text()).not.toContain('Delete');
+    expect(wrapper.text()).not.toContain('Save');
+    await wrapper.vm.update();
+    await wrapper.vm.remove();
+    expect(updateTaskMock).not.toHaveBeenCalled();
+    expect(deleteTaskMock).not.toHaveBeenCalled();
+  });
+});

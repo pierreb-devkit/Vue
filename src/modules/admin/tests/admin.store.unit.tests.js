@@ -631,4 +631,15 @@ describe('admin store — currentBreadcrumb', () => {
     store.setBreadcrumb(null);
     expect(store.currentBreadcrumb).toBeNull();
   });
+
+  it('sends no request for an invalid user id', async () => {
+    const store = useAdminStore();
+    await store.getUser({ id: 'a/b' });
+    expect(store.error).toBeTruthy();
+    await expect(store.updateUser({ id: 'a/b' }, { firstName: 'X' })).rejects.toThrow('Invalid id');
+    await expect(store.deleteUser({ id: 'a/b' })).rejects.toThrow('Invalid id');
+    expect(axios.get).not.toHaveBeenCalled();
+    expect(axios.put).not.toHaveBeenCalled();
+    expect(axios.delete).not.toHaveBeenCalled();
+  });
 });

@@ -33,7 +33,7 @@
               class="mb-6"
             ></v-textarea>
             <v-btn
-              v-if="canManage"
+              v-if="loaded && canManage"
               :disabled="!dirty || !valid"
               color="primary"
               variant="flat"
@@ -66,13 +66,13 @@
       <!-- Members section -->
       <v-col cols="12" md="8">
         <organizationsMembersComponent
-          v-if="viewedOrganization"
+          v-if="loaded"
           :organization-id="organizationId"
         />
 
         <!-- Pending Join Requests (owner/admin only) -->
         <v-card
-          v-if="canManage && pendingRequests.length > 0"
+          v-if="loaded && canManage && pendingRequests.length > 0"
           color="surface"
           class="pa-6 mt-3"
         >
@@ -134,6 +134,7 @@
 <script>
 import { subject } from '@casl/ability';
 import { ability } from '../../../lib/helpers/ability';
+import { isRecord } from '../../../lib/services/apiUrl';
 import { useOrganizationsStore } from '../stores/organizations.store';
 import { useAuthStore } from '../../auth/stores/auth.store';
 import roleColor from '../../../lib/helpers/roleColor';
@@ -187,6 +188,14 @@ export default {
     viewedOrganization() {
       const organizationsStore = useOrganizationsStore();
       return organizationsStore.viewedOrganization;
+    },
+    /**
+     * @desc True once the organization on screen is the one the route names. The
+     *       save button, the members and the join requests show only then.
+     * @returns {boolean}
+     */
+    loaded() {
+      return isRecord(this.viewedOrganization, this.organizationId);
     },
     roleDescriptions() {
       return this.authStore.serverConfig?.organizations?.roleDescriptions || {};
@@ -245,6 +254,7 @@ export default {
      * @returns {Promise<void>}
      */
     async update() {
+      if (!this.loaded) return;
       const form = await this.$refs.form.validate();
       if (form.valid) {
         const organizationsStore = useOrganizationsStore();

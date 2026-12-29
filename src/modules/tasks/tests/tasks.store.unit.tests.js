@@ -222,4 +222,11 @@ describe('Tasks Store', () => {
       expect(tasksStore.task).toMatchObject({ id: '999', title: 'To Delete' });
     });
   });
+
+  it.each(['getTask', 'updateTask', 'deleteTask'])('%s sends no request for an invalid id', async (action) => {
+    await expect(useTasksStore()[action]({ id: 'a/b' })).rejects.toThrow('Invalid id');
+    expect(axios.get).not.toHaveBeenCalled();
+    expect(axios.put).not.toHaveBeenCalled();
+    expect(axios.delete).not.toHaveBeenCalled();
+  });
 });

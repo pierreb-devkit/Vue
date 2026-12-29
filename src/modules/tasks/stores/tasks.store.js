@@ -5,6 +5,7 @@ import { defineStore } from 'pinia';
 import { assign } from 'lodash-es';
 import axios from '../../../lib/services/axios';
 import config, { apiBase } from '../../../lib/services/config';
+import { pathId } from '../../../lib/services/apiUrl';
 import model from '../../../lib/middlewares/model';
 
 /**
@@ -44,7 +45,7 @@ export const useTasksStore = defineStore('tasks', {
      */
     async getTask(params) {
       const api = apiBase();
-      const res = await axios.get(`${api}/${config.api.endPoints.tasks}/${params.id}`);
+      const res = await axios.get(`${api}/${config.api.endPoints.tasks}/${pathId(params.id)}`);
       this.task = res.data.data;
       return this.task;
     },
@@ -71,7 +72,7 @@ export const useTasksStore = defineStore('tasks', {
     async updateTask(params) {
       const api = apiBase();
       const obj = model.clean(this.task, whitelists);
-      const res = await axios.put(`${api}/${config.api.endPoints.tasks}/${params.id}`, obj);
+      const res = await axios.put(`${api}/${config.api.endPoints.tasks}/${pathId(params.id)}`, obj);
       assign(this.task, res.data.data);
       return this.task;
     },
@@ -84,7 +85,7 @@ export const useTasksStore = defineStore('tasks', {
      */
     async deleteTask(params) {
       const api = apiBase();
-      await axios.delete(`${api}/${config.api.endPoints.tasks}/${params.id}`);
+      await axios.delete(`${api}/${config.api.endPoints.tasks}/${pathId(params.id)}`);
       this.resetTask();
     },
 

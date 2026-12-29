@@ -4,6 +4,8 @@ import { shallowMount, flushPromises } from '@vue/test-utils';
 import { readFileSync } from 'fs';
 import { fileURLToPath } from 'url';
 import { dirname, resolve } from 'path';
+import { createRouter, createMemoryHistory } from 'vue-router';
+import axios from '../../../lib/services/axios';
 import { useAdminStore } from '../stores/admin.store';
 import AdminUserView from '../views/admin.user.view.vue';
 
@@ -14,6 +16,7 @@ vi.mock('../../../lib/services/axios', () => ({
 
 // Mock config helper
 vi.mock('../../../lib/services/config', () => ({
+  apiBase: () => 'http://localhost:3000/api',
   default: {
     api: { protocol: 'http', host: 'localhost', port: '3000', base: 'api' },
     cookie: { prefix: 'devkit' },
@@ -140,11 +143,65 @@ describe('admin.user.view — delete flow', () => {
   });
 
   it('calls deleteUser and navigates to /admin/users on remove()', async () => {
-    wrapper = mountView('u1', { firstName: 'Jane' });
+    wrapper = mountView('u1', { id: 'u1', firstName: 'Jane' });
     await flushPromises();
     await wrapper.vm.remove();
     const store = useAdminStore();
     expect(store.deleteUser).toHaveBeenCalledWith({ id: 'u1' });
     expect(wrapper.vm.$router.push).toHaveBeenCalledWith('/admin/users');
+  });
+});
+
+describe('admin.user.view — actions need the loaded user', () => {
+  let wrapper;
+  afterEach(() => {
+    if (wrapper) wrapper.unmount();
+  });
+
+  /**
+   * @param {import('@vue/test-utils').VueWrapper} w - Mounted view.
+   * @returns {boolean} Whether the Delete button is on screen.
+   */
+  const hasDelete = (w) => w.findAll('button').some((b) => b.text().includes('Delete'));
+
+  it('shows the form and Delete for the user named by the route, and names it in the dialog', async () => {
+    wrapper = mountView('u1', { id: 'u1', firstName: 'Jane', lastName: 'Doe', email: 'jane@example.com' });
+    await flushPromises();
+    expect(hasDelete(wrapper)).toBe(true);
+    expect(wrapper.find('account-user-profile-component-stub').exists()).toBe(true);
+    expect(wrapper.vm.userLabel).toBe('Jane Doe (jane@example.com)');
+    expect(wrapper.html()).toContain('Jane Doe (jane@example.com)');
+  });
+
+  it.each([
+    ['no user is loaded', {}],
+    ['another user is loaded', { id: 'u2', firstName: 'Jane' }],
+  ])('hides both and sends nothing when %s', async (_, user) => {
+    wrapper = mountView('u1', user);
+    await flushPromises();
+    expect(hasDelete(wrapper)).toBe(false);
+    expect(wrapper.find('account-user-profile-component-stub').exists()).toBe(false);
+    await wrapper.vm.update({ firstName: 'X' });
+    await wrapper.vm.remove();
+    expect(useAdminStore().updateUser).not.toHaveBeenCalled();
+    expect(useAdminStore().deleteUser).not.toHaveBeenCalled();
+  });
+
+  it('sends no request when the id in the address is not a single id', async () => {
+    setActivePinia(createPinia());
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [{ path: '/admin/users/:id', component: AdminUserView }],
+    });
+    await router.push('/admin/users/a%2Fb');
+    expect(router.currentRoute.value.params.id).toBe('a/b');
+    wrapper = shallowMount(AdminUserView, {
+      global: { plugins: [router], mocks: { config: { vuetify: { theme: { rounded: '' } } } }, stubs: vuetifyStubs },
+    });
+    await flushPromises();
+    await wrapper.vm.remove();
+    expect(hasDelete(wrapper)).toBe(false);
+    expect(axios.get).not.toHaveBeenCalled();
+    expect(axios.delete).not.toHaveBeenCalled();
   });
 });
