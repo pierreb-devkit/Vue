@@ -209,10 +209,11 @@ describe('auth.verifyEmail.view', () => {
       await vi.dynamicImportSettled();
 
       expect(wrapper.vm.signinRequired).toBe(false);
-      expect(wrapper.find('a').exists()).toBe(false);
+      expect(wrapper.find('router-link-stub').exists()).toBe(false);
       cleared();
       await vi.dynamicImportSettled();
       expect(wrapper.vm.signinRequired).toBe(true);
+      expect(wrapper.find('router-link-stub').exists()).toBe(true);
       expect(wrapper.vm.error).toBe(false);
       expect(wrapper.vm.success).toBe(false);
     });
