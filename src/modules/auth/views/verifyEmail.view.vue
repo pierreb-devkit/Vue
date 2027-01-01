@@ -16,14 +16,22 @@
               <v-alert v-if="redirecting" type="info" variant="tonal" class="mt-4" :class="config.vuetify.theme.rounded">
                 <span class="text-body-medium">Redirecting...</span>
               </v-alert>
+              <v-alert v-if="signinRequired" type="info" variant="tonal" class="mt-4" :class="config.vuetify.theme.rounded">
+                <span class="text-body-medium">
+                  Sign in to finish verifying your email. If you did not choose the password of this account, use “Forgot password” on the next page. If you did not expect this email, ignore it.
+                </span>
+              </v-alert>
               <v-alert v-if="error" type="error" variant="tonal" class="mt-4" :class="config.vuetify.theme.rounded">
                 <span class="text-body-medium">{{ errorMessage }}</span>
               </v-alert>
             </v-col>
           </v-row>
-          <p class="text-body-medium mt-6">
-            <router-link :to="signinLinkTo" class="text-primary font-weight-bold text-decoration-none">
-              Back to Sign In
+          <p v-if="!loading" class="text-body-medium mt-6">
+            <a v-if="refused" href="#" class="text-primary font-weight-bold text-decoration-none" @click.prevent="switchAccount">
+              Sign in with another account
+            </a>
+            <router-link v-else :to="signinLinkTo" class="text-primary font-weight-bold text-decoration-none">
+              {{ signinRequired ? 'Sign in and verify my email' : 'Back to Sign In' }}
             </router-link>
           </p>
         </v-container>
@@ -39,8 +47,20 @@
 import { useTheme } from 'vuetify';
 import { useAuthStore } from '../stores/auth.store';
 import { isModuleActive } from '../../../lib/helpers/modules';
-import { consumePostAuthRedirect, peekPostAuthRedirect, withRedirectQuery } from '../lib/postAuthRedirect';
+import { isSafeRedirect, peekPostAuthRedirect, resolvePostAuthRedirect, withRedirectQuery } from '../lib/postAuthRedirect';
 import { sanitizeApiError } from '../../../lib/helpers/apiError';
+/**
+ * @desc The page the person first wanted. The sign-in saves its return path, which is this
+ * very page when the link was opened before: read the wanted page inside it instead.
+ * @param {string|null} path - A safe redirect path, or null.
+ * @returns {string|null}
+ */
+const wantedPage = (path) => {
+  const url = path && new URL(path, window.location.origin);
+  if (!url || !/^\/verify-email(\/|$)/.test(url.pathname)) return path;
+  const inner = url.searchParams.get('redirect');
+  return isSafeRedirect(inner) ? wantedPage(inner) : null;
+};
 /**
  * Component definition.
  */
@@ -53,7 +73,12 @@ export default {
       success: false,
       error: false,
       redirecting: false,
-      successMessage: 'Your email has been verified successfully. You can now sign in.',
+      signinRequired: false,
+      // the API refused the link for the account signed in here: it may belong to another one
+      refused: false,
+      // read at once: the sign-out of a session that is over clears the saved record
+      savedRedirect: peekPostAuthRedirect(this.config),
+      successMessage: 'Your email has been verified successfully.',
       errorMessage: '',
     };
   },
@@ -68,33 +93,60 @@ export default {
      * internal link instead of being silently lost. `signin.view.vue`'s
      * `created()` re-saves it from the query. Peeking never consumes the
      * record, so it still expires/clears normally if this link isn't used.
+     * When the sign-in (or the right account) is what is missing, the link comes back
+     * to this page, with the token and that same intent.
      * @returns {{ path: string, query: Object }}
      */
     signinLinkTo() {
-      return withRedirectQuery('/signin', peekPostAuthRedirect(this.config));
+      const { redirect: carried } = this.$route.query;
+      const redirect = wantedPage(isSafeRedirect(carried) ? carried : this.savedRedirect);
+      if (!this.signinRequired && !this.refused) return withRedirectQuery('/signin', redirect);
+      const query = new URLSearchParams({ token: this.token, ...(redirect ? { redirect } : {}) });
+      return withRedirectQuery('/signin', `/verify-email?${query}`);
+    },
+    /**
+     * @desc The token of the verification link.
+     * @returns {string|undefined}
+     */
+    token() {
+      return this.$route.params.token || this.$route.query.token;
     },
   },
   /**
-   * Verify the email token on component creation.
+   * Verify the email token on component creation. The API accepts it only from the
+   * signed-in owner of the account, so a visitor with no session is asked to sign in.
    * @returns {Promise<void>}
    */
   async created() {
     const authStore = useAuthStore();
-    const token = this.$route.params.token || this.$route.query.token;
 
-    if (!token) {
+    if (!this.token) {
       this.loading = false;
       this.error = true;
       this.errorMessage = 'No verification token provided.';
       return;
     }
 
+    if (!authStore.isLoggedIn) {
+      this.loading = false;
+      this.signinRequired = true;
+      return;
+    }
+
     try {
-      await authStore.verifyEmail(token);
+      await authStore.verifyEmail(this.token);
       this.success = true;
     } catch (err) {
-      this.error = true;
-      this.errorMessage = sanitizeApiError(err, 'Verification failed. The token may be invalid or expired.', 'description');
+      // 401: the session kept in this browser is over. Clear it before the sign-in link
+      // shows: the router sends a person who still looks signed in away from /signin.
+      if (err?.response?.status === 401) {
+        await authStore.signout(true);
+        this.signinRequired = true;
+      } else {
+        this.error = true;
+        this.refused = err?.response?.status === 400;
+        this.errorMessage = sanitizeApiError(err, 'Verification failed. The token may be invalid or expired.', 'description');
+      }
     } finally {
       this.loading = false;
     }
@@ -109,41 +161,47 @@ export default {
   },
   methods: {
     /**
-     * @desc Redirect the user after successful email verification based on auth state.
-     * - Logged in + no org + orgs enabled (API and Vue module) → /organization-required
-     * - Logged in + has org → home route
-     * - Logged in but soft-refresh fails (no user in store) → stay on page
-     * - Not logged in → stay on page with sign-in link
+     * @desc Sign out, then go to the sign-in page, which comes back to this link.
+     * @returns {Promise<void>}
+     */
+    async switchAccount() {
+      const to = this.signinLinkTo;
+      await useAuthStore().signout(true);
+      this.$router.push(to);
+    },
+    /**
+     * @desc Redirect the signed-in user after a successful email verification.
+     * - No org + orgs enabled (API and Vue module) → /organization-required
+     * - Has org → the intended page, else the home route
+     * - Soft-refresh fails (no user in store) → stay on page
      * @param {Object} authStore - The auth store instance.
      * @returns {Promise<void>}
      */
     async handlePostVerificationRedirect(authStore) {
-      if (authStore.isLoggedIn) {
-        // Soft-refresh (token(), never throws) to pick up emailVerified = true.
-        // refreshAbilities() signs out + rethrows on failure, which would eject
-        // the user who just verified their email.
-        await authStore.token();
-        if (!authStore.user) {
-          // token() swallows failures internally, so a failed soft-refresh
-          // leaves the store without a populated user (same isLoggedIn +
-          // !user signal the app.router.js guard checks). Stay on this page
-          // with the verified-success message instead of showing
-          // "Redirecting..." and navigating on stale state.
-          return;
-        }
-        this.redirecting = true;
-        const serverConfig = authStore.serverConfig || (await authStore.fetchServerConfig());
-        if (!authStore.user?.currentOrganization && serverConfig?.organizations?.enabled && isModuleActive('organizations')) {
-          this.$router.push('/organization-required');
-        } else {
-          // The verification link opens in a NEW TAB — the original `?redirect=`
-          // query is gone. Honor the localStorage record saved by signup.view.vue
-          // instead (see postAuthRedirect.js); fall back to config.sign.route.
-          const redirect = consumePostAuthRedirect(this.config);
-          this.$router.push(redirect || this.config.sign.route);
-        }
+      // Soft-refresh (token(), never throws) to pick up emailVerified = true.
+      // refreshAbilities() signs out + rethrows on failure, which would eject
+      // the user who just verified their email.
+      await authStore.token();
+      if (!authStore.user) {
+        // token() swallows failures internally, so a failed soft-refresh
+        // leaves the store without a populated user (same isLoggedIn +
+        // !user signal the app.router.js guard checks). Stay on this page
+        // with the verified-success message instead of showing
+        // "Redirecting..." and navigating on stale state.
+        return;
       }
-      // Not logged in — keep default message with sign-in link
+      this.redirecting = true;
+      const serverConfig = authStore.serverConfig || (await authStore.fetchServerConfig());
+      if (!authStore.user?.currentOrganization && serverConfig?.organizations?.enabled && isModuleActive('organizations')) {
+        this.$router.push('/organization-required');
+      } else {
+        // The verification link opens in a NEW TAB — the original `?redirect=`
+        // query is gone. Honor the one this page carried through the sign-in, else
+        // the localStorage record saved by signup.view.vue (see postAuthRedirect.js);
+        // fall back to config.sign.route.
+        const redirect = wantedPage(resolvePostAuthRedirect(this.config, this.$route.query.redirect));
+        this.$router.push(redirect || this.config.sign.route);
+      }
     },
   },
 };

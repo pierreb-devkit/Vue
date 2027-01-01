@@ -515,6 +515,7 @@ export const useAuthStore = defineStore('auth', {
 
     /**
      * @desc Verify an email address using the token from the verification link.
+     * Needs the session of the account. The page shows the outcome, so no snackbar.
      * @param {string} token - Email verification token from URL params.
      * @returns {Promise<Object>} Resolved API response data on success.
      */
@@ -522,7 +523,7 @@ export const useAuthStore = defineStore('auth', {
       const api = apiBase();
 
       const encodedToken = encodeURIComponent(token);
-      const res = await axios.post(`${api}/${config.api.endPoints.auth}/verify-email/${encodedToken}`);
+      const res = await axios.post(`${api}/${config.api.endPoints.auth}/verify-email/${encodedToken}`, null, { __silent: true });
       return res.data;
     },
 

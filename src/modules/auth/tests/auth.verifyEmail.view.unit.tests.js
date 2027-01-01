@@ -34,15 +34,16 @@ const mockConfig = {
 /**
  * Mount the verify-email view with Vuetify and mocked route params.
  * @param {string} token - Verification token injected via route params.
+ * @param {Object} [query] - Query of the page address.
  * @returns {import('@vue/test-utils').VueWrapper} mounted wrapper
  */
-const mountView = (token = 'verify-token-abc') =>
+const mountView = (token = 'verify-token-abc', query = {}) =>
   mount(AuthVerifyEmailView, {
     global: {
       plugins: [createVuetify()],
       mocks: {
         config: mockConfig,
-        $route: { params: { token }, query: {} },
+        $route: { params: { token }, query },
         $router: { push: vi.fn() },
       },
       stubs: { RouterLink: true },
@@ -55,7 +56,7 @@ describe('auth.verifyEmail.view', () => {
     verifyEmailMock.mockReset();
     tokenMock.mockReset().mockResolvedValue();
     fetchServerConfigMock.mockReset().mockResolvedValue(null);
-    storeMock.isLoggedIn = false;
+    storeMock.isLoggedIn = true;
     storeMock.user = null;
     storeMock.serverConfig = null;
     inactiveModules.clear();
@@ -148,6 +149,86 @@ describe('auth.verifyEmail.view', () => {
     expect(verifyEmailMock).not.toHaveBeenCalled();
   });
 
+  it('lets a person signed in with another account switch, then come back to the link', async () => {
+    storeMock.signout = vi.fn().mockResolvedValue();
+    verifyEmailMock.mockRejectedValueOnce(Object.assign(new Error('Bad Request'), { response: { status: 400 } }));
+    const wrapper = mountView('tok');
+    await wrapper.vm.$nextTick();
+    await vi.dynamicImportSettled();
+
+    const link = wrapper.findAll('a').find((a) => a.text() === 'Sign in with another account');
+    await link.trigger('click');
+    await vi.dynamicImportSettled();
+    expect(storeMock.signout).toHaveBeenCalledWith(true);
+    expect(wrapper.vm.$router.push).toHaveBeenCalledWith({ path: '/signin', query: { redirect: '/verify-email?token=tok' } });
+  });
+
+  describe('no session', () => {
+    it('asks to sign in and sends nothing to the API', async () => {
+      storeMock.isLoggedIn = false;
+      const wrapper = mountView('tok');
+      await wrapper.vm.$nextTick();
+      await vi.dynamicImportSettled();
+
+      expect(verifyEmailMock).not.toHaveBeenCalled();
+      expect(wrapper.vm.loading).toBe(false);
+      expect(wrapper.text()).toContain('Sign in to finish verifying your email');
+      expect(wrapper.vm.signinLinkTo).toEqual({ path: '/signin', query: { redirect: '/verify-email?token=tok' } });
+    });
+
+    it('keeps the page the guest first wanted', async () => {
+      localStorage.setItem('devkitPostAuthRedirect', JSON.stringify({ path: '/pricing', ts: Date.now() }));
+      storeMock.isLoggedIn = false;
+      const wrapper = mountView('tok');
+      await wrapper.vm.$nextTick();
+
+      expect(wrapper.vm.signinLinkTo.query.redirect).toBe('/verify-email?token=tok&redirect=%2Fpricing');
+    });
+
+    it('never nests this page in its own return path when the link is opened twice', async () => {
+      localStorage.setItem('devkitPostAuthRedirect', JSON.stringify({ path: '/verify-email?token=tok&redirect=%2Fpricing', ts: Date.now() }));
+      storeMock.isLoggedIn = false;
+      const wrapper = mountView('tok');
+      await wrapper.vm.$nextTick();
+      expect(wrapper.vm.signinLinkTo.query.redirect).toBe('/verify-email?token=tok&redirect=%2Fpricing');
+    });
+
+    it('keeps the wanted page of its own address, for a second sign-in', async () => {
+      storeMock.isLoggedIn = false;
+      const wrapper = mountView('tok', { redirect: '/pricing' });
+      await wrapper.vm.$nextTick();
+      expect(wrapper.vm.signinLinkTo.query.redirect).toBe('/verify-email?token=tok&redirect=%2Fpricing');
+    });
+
+    it('keeps the wanted page when the session is over and the sign-out clears its record', async () => {
+      localStorage.setItem('devkitPostAuthRedirect', JSON.stringify({ path: '/pricing', ts: Date.now() }));
+      verifyEmailMock.mockRejectedValueOnce(Object.assign(new Error('Unauthorized'), { response: { status: 401 } }));
+      storeMock.signout = vi.fn(async () => localStorage.removeItem('devkitPostAuthRedirect'));
+      const wrapper = mountView('tok');
+      await wrapper.vm.$nextTick();
+      await vi.dynamicImportSettled();
+      expect(wrapper.vm.signinLinkTo.query.redirect).toBe('/verify-email?token=tok&redirect=%2Fpricing');
+    });
+
+    it('asks to sign in when the session is over on the server', async () => {
+      verifyEmailMock.mockRejectedValueOnce(Object.assign(new Error('Unauthorized'), { response: { status: 401 } }));
+      let cleared;
+      storeMock.signout = vi.fn(() => new Promise((resolve) => { cleared = resolve; }));
+      const wrapper = mountView('tok');
+      await wrapper.vm.$nextTick();
+      await vi.dynamicImportSettled();
+
+      expect(wrapper.vm.signinRequired).toBe(false);
+      expect(wrapper.find('router-link-stub').exists()).toBe(false);
+      cleared();
+      await vi.dynamicImportSettled();
+      expect(wrapper.vm.signinRequired).toBe(true);
+      expect(wrapper.find('router-link-stub').exists()).toBe(true);
+      expect(wrapper.vm.error).toBe(false);
+      expect(wrapper.vm.success).toBe(false);
+    });
+  });
+
   describe('post-verification redirect', () => {
     it('redirects to /organization-required when logged in with no org and orgs enabled', async () => {
       storeMock.isLoggedIn = true;
@@ -191,16 +272,29 @@ describe('auth.verifyEmail.view', () => {
       expect(wrapper.vm.$router.push).toHaveBeenCalledWith('/tasks');
     });
 
-    it('does not redirect when not logged in', async () => {
-      storeMock.isLoggedIn = false;
+    it.each([
+      ['/verify-email?token=t', '/tasks'],
+      ['/verify-email?token=t&redirect=%2Fpricing', '/pricing'],
+    ])('never redirects to itself: %s goes to %s', async (stored, target) => {
+      localStorage.setItem('devkitPostAuthRedirect', JSON.stringify({ path: stored, ts: Date.now() }));
+      storeMock.user = { emailVerified: true, currentOrganization: { _id: '123' } };
       verifyEmailMock.mockResolvedValueOnce({ message: 'Email verified' });
-
-      const wrapper = mountView();
+      const wrapper = mountView('t');
       await wrapper.vm.$nextTick();
       await vi.dynamicImportSettled();
 
-      expect(wrapper.vm.success).toBe(true);
-      expect(wrapper.vm.$router.push).not.toHaveBeenCalled();
+      expect(wrapper.vm.$router.push).toHaveBeenCalledWith(target);
+    });
+
+    it('honors the redirect that came back through the sign-in', async () => {
+      storeMock.user = { emailVerified: true, currentOrganization: { _id: '123' } };
+      verifyEmailMock.mockResolvedValueOnce({ message: 'Email verified' });
+
+      const wrapper = mountView('t', { redirect: '/pricing' });
+      await wrapper.vm.$nextTick();
+      await vi.dynamicImportSettled();
+
+      expect(wrapper.vm.$router.push).toHaveBeenCalledWith('/pricing');
     });
 
     // #4447 — the refreshAbilities() -> token() swap (#4431) dropped the
@@ -222,7 +316,7 @@ describe('auth.verifyEmail.view', () => {
       expect(wrapper.vm.success).toBe(true);
       expect(wrapper.vm.redirecting).toBe(false);
       expect(wrapper.vm.$router.push).not.toHaveBeenCalled();
-      expect(wrapper.text()).toContain('Your email has been verified successfully. You can now sign in.');
+      expect(wrapper.text()).toContain('Your email has been verified successfully.');
     });
 
     // The verification link opens in a NEW TAB, so the original `?redirect=` query
@@ -275,12 +369,8 @@ describe('auth.verifyEmail.view', () => {
   });
 
   describe('signinLinkTo ("Back to Sign In" carries the redirect forward)', () => {
-    // Common case: guest signup with ?redirect=/pricing, verification link opens in
-    // a new tab where the browser isn't authenticated yet — handlePostVerificationRedirect
-    // stays put (`isLoggedIn` false) and the guest must click "Back to Sign In" to
-    // actually authenticate. Without forwarding the persisted redirect on this OWN
-    // internal link, that intent would be silently dropped by signin.view.vue's
-    // created() clearing an unqueried record (#4675).
+    // The persisted redirect travels on this OWN internal link: signin.view.vue's
+    // created() clears a record it finds without a query (#4675).
     it('forwards a still-valid persisted redirect as ?redirect= on the /signin link', async () => {
       localStorage.setItem('devkitPostAuthRedirect', JSON.stringify({ path: '/pricing', ts: Date.now() }));
       const wrapper = mountView();
