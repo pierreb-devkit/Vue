@@ -76,6 +76,8 @@ export default {
       signinRequired: false,
       // the API refused the link for the account signed in here: it may belong to another one
       refused: false,
+      // read at once: the sign-out of a session that is over clears the saved record
+      savedRedirect: peekPostAuthRedirect(this.config),
       successMessage: 'Your email has been verified successfully.',
       errorMessage: '',
     };
@@ -97,7 +99,7 @@ export default {
      */
     signinLinkTo() {
       const { redirect: carried } = this.$route.query;
-      const redirect = wantedPage(isSafeRedirect(carried) ? carried : peekPostAuthRedirect(this.config));
+      const redirect = wantedPage(isSafeRedirect(carried) ? carried : this.savedRedirect);
       if (!this.signinRequired && !this.refused) return withRedirectQuery('/signin', redirect);
       const query = new URLSearchParams({ token: this.token, ...(redirect ? { redirect } : {}) });
       return withRedirectQuery('/signin', `/verify-email?${query}`);

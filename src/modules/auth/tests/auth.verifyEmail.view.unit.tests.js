@@ -200,6 +200,16 @@ describe('auth.verifyEmail.view', () => {
       expect(wrapper.vm.signinLinkTo.query.redirect).toBe('/verify-email?token=tok&redirect=%2Fpricing');
     });
 
+    it('keeps the wanted page when the session is over and the sign-out clears its record', async () => {
+      localStorage.setItem('devkitPostAuthRedirect', JSON.stringify({ path: '/pricing', ts: Date.now() }));
+      verifyEmailMock.mockRejectedValueOnce(Object.assign(new Error('Unauthorized'), { response: { status: 401 } }));
+      storeMock.signout = vi.fn(async () => localStorage.removeItem('devkitPostAuthRedirect'));
+      const wrapper = mountView('tok');
+      await wrapper.vm.$nextTick();
+      await vi.dynamicImportSettled();
+      expect(wrapper.vm.signinLinkTo.query.redirect).toBe('/verify-email?token=tok&redirect=%2Fpricing');
+    });
+
     it('asks to sign in when the session is over on the server', async () => {
       verifyEmailMock.mockRejectedValueOnce(Object.assign(new Error('Unauthorized'), { response: { status: 401 } }));
       let cleared;
